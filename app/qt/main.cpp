@@ -62,6 +62,8 @@ bool parse_args(const QStringList& args, LaunchOptions& opt) {
         else if (a == "--stick-derecho")          opt.test_stick = true;
         else if (a == "--foto")                   opt.test_shot = true;
         else if (a == "--grabar")                 opt.test_record = true;
+        else if (a == "--probar-actualizacion")   opt.test_update = true;
+        else if (a == "--version-prueba" && has_next) opt.fake_version = args[++i];
         else if (a == "--menu-juego")             opt.test_menu = true;
         else if (a == "--cia" && has_next)        opt.test_cia = args[++i];
         else if (a == "--amiibo" && has_next)     opt.test_amiibo = args[++i];

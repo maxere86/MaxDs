@@ -1,11 +1,12 @@
 // Recursos de Windows de MaxDs+: icono (IDI_ICON1 es el que Qt usa por defecto en las ventanas) y datos del .exe.
 #include <winver.h>
+#include "maxds_version.h"
 
 IDI_ICON1 ICON "MaxDs.ico"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
+FILEVERSION MAXDS_VERSION_MAJOR,MAXDS_VERSION_MINOR,MAXDS_VERSION_PATCH,0
+PRODUCTVERSION MAXDS_VERSION_MAJOR,MAXDS_VERSION_MINOR,MAXDS_VERSION_PATCH,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -15,8 +16,8 @@ BEGIN
         BEGIN
             VALUE "FileDescription", "MaxDs+ - emulador de DS y 3DS"
             VALUE "ProductName", "MaxDs+"
-            VALUE "FileVersion", "1.0"
-            VALUE "ProductVersion", "1.0"
+            VALUE "FileVersion", MAXDS_VERSION
+            VALUE "ProductVersion", MAXDS_VERSION
             VALUE "OriginalFilename", "MaxDs.exe"
             VALUE "LegalCopyright", "GPLv3"
         END

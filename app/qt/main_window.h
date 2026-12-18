@@ -45,6 +45,8 @@ struct LaunchOptions {
     bool test_stick = false;      // pruebas: stick derecho hacia abajo a la derecha
     bool test_shot = false;       // pruebas: captura de pantalla (F12) a mitad de partida
     bool test_record = false;     // pruebas: grabar vídeo desde el principio hasta el final
+    bool test_update = false;     // pruebas: buscar, descargar e instalar una actualización sin preguntar
+    QString fake_version;         // pruebas: hacer como si esta fuera otra versión
     long frames = -1;             // pruebas: fotogramas por juego
     long save_at = -1, load_at = -1;
     long rewind_at = -1;          // pruebas: rebobinar en el fotograma N...
@@ -188,6 +190,16 @@ private:
     bool couch_ = false, menu_open_ = false, menu_was_paused_ = false;
     int menu_index_ = 0, test_menu_ticks_ = 0;
     QAction* act_couch_ = nullptr;
+
+    // Actualizaciones desde GitHub (main_window_update.cpp)
+    QString running_version() const;
+    void build_update_menu(QMenu* help);
+    void startup_update_check();
+    void check_for_updates(bool manual);
+    void offer_update(const QString& tag, const QString& title, const QString& notes, const QString& url, qint64 size);
+    void download_update(const QString& tag, const QString& url, qint64 size);
+    void install_update(const QString& tag, const QString& zip_path);
+    class QNetworkAccessManager* net_ = nullptr;
 
     // Capturas y vídeo (main_window_media.cpp)
     QString media_path(const QString& suffix) const;

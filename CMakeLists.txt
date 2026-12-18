@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
-project(Emulador LANGUAGES C CXX)
+# La versión de MaxDs+: súbela antes de publicar (scripts/publicar.ps1 lo comprueba).
+project(Emulador VERSION 1.1.0 LANGUAGES C CXX)
+configure_file(cmake/maxds_version.h.in "${CMAKE_BINARY_DIR}/generated/maxds_version.h" @ONLY)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -42,7 +44,7 @@ FetchContent_MakeAvailable(vulkan_headers)
 if (NOT CMAKE_PREFIX_PATH AND EXISTS "C:/Qt/6.10.3/msvc2022_64")
     list(APPEND CMAKE_PREFIX_PATH "C:/Qt/6.10.3/msvc2022_64")
 endif()
-find_package(Qt6 REQUIRED COMPONENTS Widgets OpenGL)
+find_package(Qt6 REQUIRED COMPONENTS Widgets OpenGL Network)
 
 add_executable(emulador WIN32
     app/qt/main.cpp
@@ -60,6 +62,7 @@ add_executable(emulador WIN32
     app/qt/main_window_extras.cpp
     app/qt/main_window_couch.cpp
     app/qt/main_window_media.cpp
+    app/qt/main_window_update.cpp
     app/recorder.cpp
     app/qt/library_page.h
     app/rom_info.cpp
@@ -80,7 +83,8 @@ if(WIN32)
 endif()
 target_include_directories(emulador PRIVATE external/libretro app app/qt ${vulkan_headers_SOURCE_DIR}/include)
 target_compile_definitions(emulador PRIVATE SDL_MAIN_HANDLED)
-target_link_libraries(emulador PRIVATE Qt6::Widgets Qt6::OpenGL SDL2::SDL2-static)
+target_link_libraries(emulador PRIVATE Qt6::Widgets Qt6::OpenGL Qt6::Network SDL2::SDL2-static)
+target_include_directories(emulador PRIVATE "${CMAKE_BINARY_DIR}/generated")
 if (WIN32)
     target_link_libraries(emulador PRIVATE opengl32 dbghelp mfplat mfreadwrite mfuuid ole32)
     # Mensajes en la consola cuando se ejecuta desde una terminal (pruebas), sin abrir una
@@ -95,8 +99,8 @@ if (WIN32)
     get_filename_component(_qt_bin "${_qmake}" DIRECTORY)
     add_custom_command(TARGET emulador POST_BUILD
         COMMAND "${_qt_bin}/windeployqt.exe" --release --no-compiler-runtime --no-system-d3d-compiler
-                --no-opengl-sw --no-network --no-translations
-                --skip-plugin-types generic,networkinformation,tls,iconengines
+                --no-opengl-sw --no-translations
+                --skip-plugin-types generic,networkinformation,iconengines
                 "$<TARGET_FILE:emulador>"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${OUT_DIR}/translations"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_qt_bin}/../translations/qtbase_es.qm" "${OUT_DIR}/translations/"

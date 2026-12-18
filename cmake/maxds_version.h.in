@@ -1,0 +1,8 @@
+﻿// Generado por CMake a partir de cmake/maxds_version.h.in: no editar a mano.
+// La versión se cambia en CMakeLists.txt, en project(... VERSION x.y.z).
+#pragma once
+#define MAXDS_VERSION "@PROJECT_VERSION@"
+#define MAXDS_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
+#define MAXDS_VERSION_MINOR @PROJECT_VERSION_MINOR@
+#define MAXDS_VERSION_PATCH @PROJECT_VERSION_PATCH@
+#define MAXDS_REPO "maxere86/MaxDs"

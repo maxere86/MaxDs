@@ -31,6 +31,7 @@ de tus propios juegos y consolas.
 - **Trucos**: Action Replay (DS) y Gateway (3DS).
 - **Ajustes propios por juego** y **copias de seguridad** automáticas de las partidas.
 - **Capturas** (F12) y **vídeo MP4 con sonido** (Mayús+F12).
+- **Se actualiza solo**: al abrirlo avisa si hay una versión nueva y la instala sin tocar tus partidas.
 
 ## Descargar
 
@@ -57,6 +58,9 @@ cmake --build build --config Release --target emulador melonds_libretro --parall
 
 # Copia portable lista para repartir
 .\scripts\empaquetar.ps1 -Build .\build\bin -Destino C:\MaxDs -Publico
+
+# Publicar una versión nueva (sube antes VERSION en CMakeLists.txt y haz commit)
+.\scripts\publicar.ps1 -Build .\build\bin -Notas notas.md
 ```
 
 El programa queda en `build\bin\MaxDs.exe`.

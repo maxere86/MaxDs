@@ -1,4 +1,5 @@
 #include "main_window.h"
+#include "maxds_version.h"
 
 #include <QApplication>
 #include <QCloseEvent>
@@ -157,6 +158,7 @@ bool MainWindow::init(QString& error) {
     }
     if (opts_.couch) set_couch_mode(true, false); // pruebas: sin guardarlo
     else if (opts_.frames <= 0 && settings_.value("sofa/activo", false).toBool()) set_couch_mode(true);
+    startup_update_check();
     if (!opts_.games.isEmpty()) launch(opts_.games.front());
     else if (!opts_.forced_core.isEmpty()) launch(QString());
     else library_timer_.start(16);
@@ -366,6 +368,7 @@ void MainWindow::build_menus() {
     // ---- Ayuda
     QMenu* help = menuBar()->addMenu("Ay&uda");
     add_action(help, "&Teclas y controles", {}, &MainWindow::show_controls_help);
+    build_update_menu(help);
     add_action(help, "&Acerca de", {}, &MainWindow::show_about);
 
     update_recent_menu();
@@ -1163,7 +1166,8 @@ void MainWindow::show_controls_help() {
 }
 void MainWindow::show_about() {
     QMessageBox::about(this, "Acerca de",
-        "<b>MaxDs+</b> &mdash; emulador de DS y 3DS<br><br>"
+        "<b>MaxDs+ " MAXDS_VERSION "</b> &mdash; emulador de DS y 3DS<br>"
+        "<a href='https://github.com/" MAXDS_REPO "'>github.com/" MAXDS_REPO "</a><br><br>"
         "Programa que reúne dos emuladores libres:<br>"
         "· <b>melonDS</b> (Nintendo DS) — GPLv3<br>"
         "· <b>Azahar</b> (Nintendo 3DS) — GPLv3<br><br>"

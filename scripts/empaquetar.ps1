@@ -35,8 +35,8 @@ foreach ($viejo in 'emulador.exe', 'emulador.pdb') {
 
 # ---- Programa
 $programa = @(
-    'MaxDs.exe', 'MaxDs.pdb', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'icuuc.dll',
-    'platforms', 'styles', 'imageformats', 'translations'
+    'MaxDs.exe', 'MaxDs.pdb', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'Qt6Network.dll', 'icuuc.dll',
+    'platforms', 'styles', 'imageformats', 'translations', 'tls'
 )
 if ($Publico) { $programa = $programa | Where-Object { $_ -notlike '*.pdb' } }
 foreach ($p in $programa) {
@@ -72,8 +72,9 @@ if ($FuentesMelonDS -and (Test-Path "$FuentesMelonDS\LICENSE")) {
     Copy-Item "$FuentesMelonDS\LICENSE" (Join-Path $Destino 'LICENCIA-GPLv3.txt') -Force
 }
 $fecha = Get-Date -Format 'yyyy-MM-dd HH:mm'
+$version = (Get-Item "$Build\MaxDs.exe").VersionInfo.ProductVersion
 @"
-MaxDs+  -  emulador de DS y 3DS  (versión del $fecha)
+MaxDs+ $version  -  emulador de DS y 3DS  (compilado el $fecha)
 ======
 
 Abrir: doble clic en MaxDs.exe.
@@ -86,6 +87,7 @@ Carpetas
   trucos\          trucos de cada juego (Sistema -> Trucos, Ctrl+T)
   respaldos\       copias de seguridad de tus partidas (Archivo -> Partida guardada)
   capturas\        capturas de pantalla (F12) y vídeos (Mayús+F12)
+  version_anterior\ la versión de antes de la última actualización (se puede borrar)
   saves\GBA\       partidas de los juegos de GBA puestos en la ranura GBA
   system\melonDS\  opcional: tus BIOS de DS (bios9.bin, bios7.bin, firmware.bin)
                    y, para el modo DSi, bios9i.bin, bios7i.bin, dsi_firmware.bin, dsi_nand.bin
@@ -103,6 +105,9 @@ Ranura GBA (DS), actualizaciones y DLC .cia (3DS), amiibo (3DS): en el menú Sis
 3D estereoscópico y texturas HD (3DS): en el menú Ver.
 Ajustes propios de un juego: Sistema -> Ajustes propios para este juego.
 Cada partida se copia sola en respaldos\ una vez al día, al abrir el juego (se guardan las 10 últimas).
+
+Actualizaciones: al abrirse, MaxDs+ avisa si hay una versión nueva en GitHub y la instala sin tocar
+tus partidas ni ajustes. Se puede desactivar en Ayuda -> Buscar actualizaciones al abrir.
 
 Este programa no incluye juegos, BIOS ni claves: usa copias de tus propios juegos y consolas.
 
