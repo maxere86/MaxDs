@@ -1,4 +1,4 @@
-# Publica una versión nueva de MaxDs+ en GitHub (Releases). Los que tengan MaxDs+ la verán al abrirlo.
+﻿# Publica una versión nueva de MaxDs+ en GitHub (Releases). Los que tengan MaxDs+ la verán al abrirlo.
 #
 #   .\scripts\publicar.ps1 -Build .\build\bin -Notas notas.md
 #
@@ -25,7 +25,7 @@ if ($cmake -notmatch 'project\(\w+ VERSION (\d+\.\d+\.\d+)') { throw 'No encuent
 $version = $Matches[1]
 $tag = "v$version"
 $exe = (Get-Item (Join-Path $Build 'MaxDs.exe')).VersionInfo.ProductVersion
-if ($exe -ne $version) { throw "MaxDs.exe es la versión $exe pero CMakeLists.txt dice $version: vuelve a compilar." }
+if ($exe -ne $version) { throw "MaxDs.exe es la versión $exe pero CMakeLists.txt dice ${version}: vuelve a compilar." }
 foreach ($core in 'melonds_libretro.dll', 'azahar_libretro.dll') {
     if (-not (Test-Path (Join-Path $Build "cores\$core"))) { throw "Falta cores\$core en $Build" }
 }
