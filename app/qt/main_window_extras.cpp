@@ -1,5 +1,6 @@
 // Extras de la ventana principal: micrófono, ranura GBA, instalar .cia, amiibo, 3D estereoscópico,
 // texturas HD, ajustes propios de cada juego y gestión de partidas (copias, importar, exportar).
+#include "tr.h"
 #include "main_window.h"
 
 #include <QApplication>
@@ -37,12 +38,12 @@ const char* kGbaVar = "maxds_gba_rom";             // variable oculta que lee el
 
 struct NamedValue { const char* value; const char* name; };
 const NamedValue kStereoModes[] = {
-    {"off", "Apagado (2D)"},
-    {"anaglyph", "Anaglifo (gafas rojo/cian)"},
-    {"side-by-side", "Lado a lado"},
-    {"side-by-side-full", "Lado a lado (ancho completo)"},
-    {"interlaced", "Entrelazado (pantallas 3D)"},
-    {"cardboard", "Cardboard VR"},
+    {"off", N("Apagado (2D)")},
+    {"anaglyph", N("Anaglifo (gafas rojo/cian)")},
+    {"side-by-side", N("Lado a lado")},
+    {"side-by-side-full", N("Lado a lado (ancho completo)")},
+    {"interlaced", N("Entrelazado (pantallas 3D)")},
+    {"cardboard", N("Cardboard VR")},
 };
 const int kDepths[] = {25, 50, 75, 100};
 
@@ -81,71 +82,71 @@ QByteArray strip_desmume_footer(const QByteArray& data) {
 // ==================================================================== Menús
 
 void MainWindow::build_file_extras(QMenu* file, QAction* before) {
-    saves_menu_ = new QMenu("&Partida guardada", file);
+    saves_menu_ = new QMenu(T("&Partida guardada"), file);
     file->insertMenu(before, saves_menu_);
     file->insertSeparator(before);
-    connect(saves_menu_->addAction("Hacer &copia de seguridad ahora"), &QAction::triggered, this, &MainWindow::backup_now);
-    connect(saves_menu_->addAction("&Restaurar una copia…"), &QAction::triggered, this, &MainWindow::restore_backup);
+    connect(saves_menu_->addAction(T("Hacer &copia de seguridad ahora")), &QAction::triggered, this, &MainWindow::backup_now);
+    connect(saves_menu_->addAction(T("&Restaurar una copia…")), &QAction::triggered, this, &MainWindow::restore_backup);
     saves_menu_->addSeparator();
-    act_import_save_ = saves_menu_->addAction("&Importar partida…");
+    act_import_save_ = saves_menu_->addAction(T("&Importar partida…"));
     connect(act_import_save_, &QAction::triggered, this, &MainWindow::import_save);
-    act_export_save_ = saves_menu_->addAction("&Exportar partida…");
+    act_export_save_ = saves_menu_->addAction(T("&Exportar partida…"));
     connect(act_export_save_, &QAction::triggered, this, &MainWindow::export_save);
     saves_menu_->addSeparator();
-    connect(saves_menu_->addAction("Abrir carpeta de &copias"), &QAction::triggered, this, &MainWindow::open_saves_folder);
+    connect(saves_menu_->addAction(T("Abrir carpeta de &copias")), &QAction::triggered, this, &MainWindow::open_saves_folder);
 }
 
 void MainWindow::build_system_extras(QMenu* system) {
     system->addSeparator();
-    act_per_game_ = system->addAction("Ajustes &propios para este juego");
+    act_per_game_ = system->addAction(T("Ajustes &propios para este juego"));
     act_per_game_->setCheckable(true);
     connect(act_per_game_, &QAction::triggered, this, [this](bool on) { set_per_game(on); });
 
     system->addSeparator();
-    mic_menu_ = system->addMenu("&Micrófono");
+    mic_menu_ = system->addMenu(T("&Micrófono"));
     mic_group_ = new QActionGroup(this);
-    const char* mic_names[] = {"Micrófono del PC (y M para soplar)", "Solo la tecla M (soplar)", "Apagado"};
+    const char* mic_names[] = {N("Micrófono del PC (y M para soplar)"), N("Solo la tecla M (soplar)"), N("Apagado")};
     int mode = std::clamp(settings_.value("microfono/modo", 0).toInt(), 0, 2);
     Microphone::set_mode(Microphone::Mode(mode));
     if (opts_.blow) Microphone::set_blowing(true);
     for (int i = 0; i < 3; ++i) {
-        QAction* a = mic_menu_->addAction(QString::fromUtf8(mic_names[i]));
+        QAction* a = mic_menu_->addAction(T(mic_names[i]));
         a->setCheckable(true);
         a->setChecked(i == mode);
         mic_group_->addAction(a);
         connect(a, &QAction::triggered, this, [this, i] {
             settings_.setValue("microfono/modo", i);
             Microphone::set_mode(Microphone::Mode(i));
-            if (session_.active()) show_message("Micrófono: " + mic_group_->actions()[i]->text());
+            if (session_.active()) show_message(T("Micrófono: ") + mic_group_->actions()[i]->text());
         });
     }
     // Si Windows no deja usar el micro (permisos), avisar una vez.
     auto* mic_check = new QTimer(this);
     connect(mic_check, &QTimer::timeout, this, [this] {
         if (Microphone::take_failure() && session_.active())
-            show_message("No se pudo usar el micrófono del PC (mira los permisos de micrófono de Windows). "
-                         "Puedes soplar con la tecla M.", 6000);
+            show_message(T("No se pudo usar el micrófono del PC (mira los permisos de micrófono de Windows). "
+                         "Puedes soplar con la tecla M."), 6000);
     });
     mic_check->start(1000);
 
-    act_gba_ = system->addAction("Ranura &GBA (DS)…");
+    act_gba_ = system->addAction(T("Ranura &GBA (DS)…"));
     connect(act_gba_, &QAction::triggered, this, &MainWindow::choose_gba_cart);
-    act_cia_ = system->addAction("Instalar &actualización o DLC (.cia)…");
+    act_cia_ = system->addAction(T("Instalar &actualización o DLC (.cia)…"));
     connect(act_cia_, &QAction::triggered, this, &MainWindow::install_cia);
-    amiibo_menu_ = system->addMenu("Ami&ibo (3DS)");
-    connect(amiibo_menu_->addAction("&Poner amiibo…"), &QAction::triggered, this, &MainWindow::insert_amiibo);
-    connect(amiibo_menu_->addAction("&Quitar amiibo"), &QAction::triggered, this, [this] {
+    amiibo_menu_ = system->addMenu(T("Ami&ibo (3DS)"));
+    connect(amiibo_menu_->addAction(T("&Poner amiibo…")), &QAction::triggered, this, &MainWindow::insert_amiibo);
+    connect(amiibo_menu_->addAction(T("&Quitar amiibo")), &QAction::triggered, this, [this] {
         session_.remove_amiibo();
-        show_message("Amiibo quitado");
+        show_message(T("Amiibo quitado"));
     });
 }
 
 void MainWindow::build_view_extras(QMenu* view) {
     view->addSeparator();
-    stereo_menu_ = view->addMenu("3D &estereoscópico (3DS)");
+    stereo_menu_ = view->addMenu(T("3D &estereoscópico (3DS)"));
     stereo_group_ = new QActionGroup(this);
     for (const NamedValue& m : kStereoModes) {
-        QAction* a = stereo_menu_->addAction(QString::fromUtf8(m.name));
+        QAction* a = stereo_menu_->addAction(T(m.name));
         a->setCheckable(true);
         a->setData(QString(m.value));
         stereo_group_->addAction(a);
@@ -153,7 +154,7 @@ void MainWindow::build_view_extras(QMenu* view) {
         connect(a, &QAction::triggered, this, [this, value] { set_stereo(value); });
     }
     stereo_menu_->addSeparator();
-    depth_menu_ = stereo_menu_->addMenu("&Profundidad");
+    depth_menu_ = stereo_menu_->addMenu(T("&Profundidad"));
     depth_group_ = new QActionGroup(this);
     for (int d : kDepths) {
         QAction* a = depth_menu_->addAction(QString("%1 %").arg(d));
@@ -162,10 +163,10 @@ void MainWindow::build_view_extras(QMenu* view) {
         depth_group_->addAction(a);
         connect(a, &QAction::triggered, this, [this, d] { set_stereo_depth(d); });
     }
-    act_textures_ = view->addAction("&Texturas HD (3DS)");
+    act_textures_ = view->addAction(T("&Texturas HD (3DS)"));
     act_textures_->setCheckable(true);
     connect(act_textures_, &QAction::triggered, this, [this](bool on) { set_custom_textures(on); });
-    act_textures_dir_ = view->addAction("Abrir carpeta de texturas de este juego");
+    act_textures_dir_ = view->addAction(T("Abrir carpeta de texturas de este juego"));
     connect(act_textures_dir_, &QAction::triggered, this, &MainWindow::open_textures_folder);
 }
 
@@ -221,7 +222,7 @@ void MainWindow::set_per_game(bool on) {
         for (const std::string& key : session_.env().option_order)
             settings_.setValue(group + "/opciones/" + QString::fromStdString(key), QString::fromStdString(session_.option(key)));
         settings_.setValue(group + "/filtro", session_.video.filter());
-        show_message("Este juego guardará sus propios ajustes", 3500);
+        show_message(T("Este juego guardará sus propios ajustes"), 3500);
     } else {
         settings_.remove(group);
         // Volver a los ajustes generales (el motor gráfico no se toca con el juego en marcha).
@@ -235,7 +236,7 @@ void MainWindow::set_per_game(bool on) {
         int filter = std::clamp(settings_.value("imagen/filtro", 0).toInt(), 0, Video::FilterCount - 1);
         filter_group_->actions()[filter]->setChecked(true);
         session_.video.set_filter(filter);
-        show_message("Este juego vuelve a usar los ajustes generales", 3500);
+        show_message(T("Este juego vuelve a usar los ajustes generales"), 3500);
     }
     sync_view_menu();
     sync_extra_menus();
@@ -273,8 +274,8 @@ void MainWindow::after_launch_extras() {
 
 bool MainWindow::reopen_game(const QString& why) {
     if (!session_.active() || current_game_.isEmpty()) return false;
-    auto answer = QMessageBox::question(this, "Volver a abrir el juego",
-        why + "\n\n¿Reiniciar el juego ahora? Lo que no hayas guardado dentro del juego se perderá.");
+    auto answer = QMessageBox::question(this, T("Volver a abrir el juego"),
+        why + T("\n\n¿Reiniciar el juego ahora? Lo que no hayas guardado dentro del juego se perderá."));
     if (answer != QMessageBox::Yes) return false;
     return launch(current_game_);
 }
@@ -286,25 +287,25 @@ void MainWindow::choose_gba_cart() {
     QString key = game_key(current_game_) + "/gba";
     QString current = settings_.value(key).toString();
     QMessageBox box(this);
-    box.setWindowTitle("Ranura GBA");
-    box.setText(current.isEmpty() ? "La ranura de GBA está vacía."
-                                  : "En la ranura de GBA está:\n" + QFileInfo(current).fileName());
-    box.setInformativeText("Algunos juegos de DS usan un juego de GBA en la segunda ranura: por ejemplo, "
+    box.setWindowTitle(T("Ranura GBA"));
+    box.setText(current.isEmpty() ? T("La ranura de GBA está vacía.")
+                                  : T("En la ranura de GBA está:\n") + QFileInfo(current).fileName());
+    box.setInformativeText(T("Algunos juegos de DS usan un juego de GBA en la segunda ranura: por ejemplo, "
                            "Pokémon Diamante, Perla y Platino traen Pokémon de Rubí, Zafiro, Esmeralda, "
-                           "Rojo Fuego y Verde Hoja.\nLa partida del juego de GBA se guarda en saves\\GBA.");
-    QPushButton* choose = box.addButton("Elegir juego de GBA…", QMessageBox::AcceptRole);
-    QPushButton* empty = current.isEmpty() ? nullptr : box.addButton("Vaciar ranura", QMessageBox::DestructiveRole);
-    box.addButton("Cancelar", QMessageBox::RejectRole);
+                           "Rojo Fuego y Verde Hoja.\nLa partida del juego de GBA se guarda en saves\\GBA."));
+    QPushButton* choose = box.addButton(T("Elegir juego de GBA…"), QMessageBox::AcceptRole);
+    QPushButton* empty = current.isEmpty() ? nullptr : box.addButton(T("Vaciar ranura"), QMessageBox::DestructiveRole);
+    box.addButton(T("Cancelar"), QMessageBox::RejectRole);
     box.exec();
     if (box.clickedButton() == choose) {
         QString start = current.isEmpty() ? games_folder() : QFileInfo(current).absolutePath();
-        QString path = QFileDialog::getOpenFileName(this, "Juego de GBA", start, "Juegos de GBA (*.gba);;Todos (*)");
+        QString path = QFileDialog::getOpenFileName(this, T("Juego de GBA"), start, T("Juegos de GBA (*.gba);;Todos (*)"));
         if (path.isEmpty()) return;
         settings_.setValue(key, QDir::toNativeSeparators(path));
-        reopen_game("Juego de GBA elegido: " + QFileInfo(path).fileName() + ".\nSe usará al volver a abrir el juego.");
+        reopen_game(T("Juego de GBA elegido: ") + QFileInfo(path).fileName() + T(".\nSe usará al volver a abrir el juego."));
     } else if (empty && box.clickedButton() == empty) {
         settings_.remove(key);
-        reopen_game("Ranura de GBA vaciada. Se notará al volver a abrir el juego.");
+        reopen_game(T("Ranura de GBA vaciada. Se notará al volver a abrir el juego."));
     }
 }
 
@@ -312,7 +313,7 @@ void MainWindow::choose_gba_cart() {
 
 void MainWindow::install_cia() {
     if (!session_.supports_cia()) return;
-    QStringList files = QFileDialog::getOpenFileNames(this, "Instalar actualización o DLC",
+    QStringList files = QFileDialog::getOpenFileNames(this, T("Instalar actualización o DLC"),
         settings_.value("ultima_carpeta_cia", games_folder()).toString(), "Archivos CIA (*.cia)");
     if (files.isEmpty()) return;
     settings_.setValue("ultima_carpeta_cia", QFileInfo(files[0]).absolutePath());
@@ -322,8 +323,8 @@ void MainWindow::install_cia() {
     QStringList report;
     int installed = 0;
     for (const QString& file : files) {
-        QProgressDialog progress("Instalando " + QFileInfo(file).fileName() + "…\nPuede tardar un poco.", QString(), 0, 0, this);
-        progress.setWindowTitle("Instalar .cia");
+        QProgressDialog progress(T("Instalando ") + QFileInfo(file).fileName() + T("…\nPuede tardar un poco."), QString(), 0, 0, this);
+        progress.setWindowTitle(T("Instalar .cia"));
         progress.setWindowModality(Qt::WindowModal);
         progress.setMinimumDuration(0);
         progress.show();
@@ -339,18 +340,18 @@ void MainWindow::install_cia() {
         progress.close();
         QString result;
         switch (status) {
-        case 0: result = "instalado"; ++installed; break;
-        case 1: case 2: result = "no se pudo abrir el archivo"; break;
-        case 5: result = "está cifrado: solo se pueden instalar .cia descifrados"; break;
-        case 4: result = "no es un .cia válido"; break;
-        default: result = QString("no se pudo instalar (código %1)").arg(status); break;
+        case 0: result = T("instalado"); ++installed; break;
+        case 1: case 2: result = T("no se pudo abrir el archivo"); break;
+        case 5: result = T("está cifrado: solo se pueden instalar .cia descifrados"); break;
+        case 4: result = T("no es un .cia válido"); break;
+        default: result = QString(T("no se pudo instalar (código %1)")).arg(status); break;
         }
         report << QFileInfo(file).fileName() + ": " + result;
         std::printf("CIA %s -> %d\n", path.c_str(), status);
     }
-    if (installed > 0 && reopen_game(report.join("\n") + "\n\nPara usar lo instalado hay que volver a abrir el juego."))
+    if (installed > 0 && reopen_game(report.join("\n") + T("\n\nPara usar lo instalado hay que volver a abrir el juego.")))
         return;
-    if (installed == 0) QMessageBox::warning(this, "Instalar .cia", report.join("\n"));
+    if (installed == 0) QMessageBox::warning(this, T("Instalar .cia"), report.join("\n"));
     if (!was_paused && paused_) toggle_pause();
 }
 
@@ -358,17 +359,17 @@ void MainWindow::install_cia() {
 
 void MainWindow::insert_amiibo() {
     if (!session_.supports_amiibo()) return;
-    QString path = QFileDialog::getOpenFileName(this, "Poner amiibo",
+    QString path = QFileDialog::getOpenFileName(this, T("Poner amiibo"),
         settings_.value("ultima_carpeta_amiibo", base_dir_).toString(),
-        "Amiibo (*.bin *.amiibo *.nfc);;Todos (*)");
+        T("Amiibo (*.bin *.amiibo *.nfc);;Todos (*)"));
     if (path.isEmpty()) return;
     settings_.setValue("ultima_carpeta_amiibo", QFileInfo(path).absolutePath());
     if (session_.load_amiibo(QDir::toNativeSeparators(path).toUtf8().toStdString()))
-        show_message("Amiibo puesto: " + QFileInfo(path).completeBaseName(), 3500);
+        show_message(T("Amiibo puesto: ") + QFileInfo(path).completeBaseName(), 3500);
     else
-        QMessageBox::warning(this, "Amiibo", "No se pudo poner el amiibo " + QFileInfo(path).fileName() + ".\n\n"
+        QMessageBox::warning(this, T("Amiibo"), T("No se pudo poner el amiibo ") + QFileInfo(path).fileName() + T(".\n\n"
                              "Ponlo cuando el juego lo pida (en la pantalla donde te dice que acerques el amiibo). "
-                             "El archivo tiene que ser un volcado de amiibo (.bin de 540 bytes).");
+                             "El archivo tiene que ser un volcado de amiibo (.bin de 540 bytes)."));
 }
 
 // ==================================================================== 3D y texturas (3DS)
@@ -391,7 +392,7 @@ void MainWindow::set_stereo_depth(int depth) {
     if (!session_.has_option(kDepthKey)) return;
     session_.set_option(kDepthKey, std::to_string(depth));
     store_option(kDepthKey, std::to_string(depth));
-    show_message(QString("Profundidad del 3D: %1 %").arg(depth));
+    show_message(QString(T("Profundidad del 3D: %1 %")).arg(depth));
     sync_extra_menus();
 }
 
@@ -400,9 +401,9 @@ void MainWindow::set_custom_textures(bool on) {
     const char* value = on ? "enabled" : "disabled";
     session_.set_option(kTexturesKey, value);
     store_option(kTexturesKey, value);
-    if (on) reopen_game("Texturas HD activadas. Pon el pack de texturas en la carpeta de texturas del juego "
-                        "(Ver → Abrir carpeta de texturas de este juego).\nSe cargan al volver a abrir el juego.");
-    else show_message("Texturas HD desactivadas");
+    if (on) reopen_game(T("Texturas HD activadas. Pon el pack de texturas en la carpeta de texturas del juego "
+                        "(Ver → Abrir carpeta de texturas de este juego).\nSe cargan al volver a abrir el juego."));
+    else show_message(T("Texturas HD desactivadas"));
 }
 
 QString MainWindow::textures_folder() const {
@@ -416,7 +417,7 @@ void MainWindow::open_textures_folder() {
     QString dir = textures_folder();
     QDir().mkpath(dir);
     if (dir.endsWith("/textures/"))
-        show_message("No se pudo leer el identificador del juego: pon el pack en la carpeta con su número de juego", 5000);
+        show_message(T("No se pudo leer el identificador del juego: pon el pack en la carpeta con su número de juego"), 5000);
     QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
 }
 
@@ -441,10 +442,10 @@ QString MainWindow::backups_dir() const {
 
 bool MainWindow::make_backup(bool automatic, QString& error) {
     QString src = save_location();
-    if (src.isEmpty() || !QFileInfo::exists(src)) { error = "Este juego todavía no tiene partida guardada."; return false; }
+    if (src.isEmpty() || !QFileInfo::exists(src)) { error = T("Este juego todavía no tiene partida guardada."); return false; }
     QString dir = backups_dir();
     QString target = dir + QDateTime::currentDateTime().toString("yyyy-MM-dd HH-mm-ss") + (automatic ? " (auto)" : "");
-    if (!copy_path(src, target)) { error = "No se pudo copiar la partida a " + QDir::toNativeSeparators(target); return false; }
+    if (!copy_path(src, target)) { error = T("No se pudo copiar la partida a ") + QDir::toNativeSeparators(target); return false; }
     // Se guardan las 10 copias automáticas más recientes; las manuales nunca se borran.
     QStringList autos = QDir(dir).entryList({"* (auto)"}, QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::Reversed);
     for (int i = 10; i < autos.size(); ++i) QDir(dir + autos[i]).removeRecursively();
@@ -454,8 +455,8 @@ bool MainWindow::make_backup(bool automatic, QString& error) {
 
 void MainWindow::backup_now() {
     QString error;
-    if (make_backup(false, error)) show_message("Copia de seguridad hecha (Archivo → Partida guardada → Abrir carpeta de copias)", 4000);
-    else QMessageBox::warning(this, "Copia de seguridad", error);
+    if (make_backup(false, error)) show_message(T("Copia de seguridad hecha (Archivo → Partida guardada → Abrir carpeta de copias)"), 4000);
+    else QMessageBox::warning(this, T("Copia de seguridad"), error);
 }
 
 void MainWindow::open_saves_folder() {
@@ -477,17 +478,17 @@ static bool replace_save_with_game_closed(MainWindow* w, const QString& location
 void MainWindow::restore_backup() {
     QString dir = backups_dir();
     QStringList copies = QDir(dir).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::Reversed);
-    if (copies.isEmpty()) { QMessageBox::information(this, "Restaurar copia", "Este juego todavía no tiene copias de seguridad."); return; }
+    if (copies.isEmpty()) { QMessageBox::information(this, T("Restaurar copia"), T("Este juego todavía no tiene copias de seguridad.")); return; }
     bool ok = false;
-    QString choice = QInputDialog::getItem(this, "Restaurar copia", "Copia de la partida a restaurar:", copies, 0, false, &ok);
+    QString choice = QInputDialog::getItem(this, T("Restaurar copia"), T("Copia de la partida a restaurar:"), copies, 0, false, &ok);
     if (!ok || choice.isEmpty()) return;
-    if (QMessageBox::question(this, "Restaurar copia",
-            "Tu partida actual se cambiará por la copia del " + choice + ".\n"
-            "Antes se hace una copia de la partida actual, y el juego se volverá a abrir.\n\n¿Continuar?") != QMessageBox::Yes)
+    if (QMessageBox::question(this, T("Restaurar copia"),
+            T("Tu partida actual se cambiará por la copia del ") + choice + T(".\n"
+            "Antes se hace una copia de la partida actual, y el juego se volverá a abrir.\n\n¿Continuar?")) != QMessageBox::Yes)
         return;
     QString error;
     QString location = save_location();
-    if (QFileInfo::exists(location) && !make_backup(false, error)) { QMessageBox::warning(this, "Restaurar copia", error); return; }
+    if (QFileInfo::exists(location) && !make_backup(false, error)) { QMessageBox::warning(this, T("Restaurar copia"), error); return; }
     QString game = current_game_;
     QString source = dir + choice + "/" + QFileInfo(location).fileName();
     bool done = replace_save_with_game_closed(this, location,
@@ -497,28 +498,28 @@ void MainWindow::restore_backup() {
             return QFile::copy(source, loc);
         },
         [&] { back_to_library(); }, [&] { launch(game); });
-    show_message(done ? "Copia restaurada" : "No se pudo restaurar la copia", 4000);
+    show_message(done ? T("Copia restaurada") : T("No se pudo restaurar la copia"), 4000);
 }
 
 void MainWindow::import_save() {
     if (!session_.active()) return;
     bool ds = session_.core_name() == "melonDS";
     QString location = save_location();
-    if (location.isEmpty()) { QMessageBox::warning(this, "Importar partida", "No se pudo leer el identificador del juego."); return; }
+    if (location.isEmpty()) { QMessageBox::warning(this, T("Importar partida"), T("No se pudo leer el identificador del juego.")); return; }
     QString source;
     if (ds) {
-        source = QFileDialog::getOpenFileName(this, "Importar partida de DS", base_dir_,
-                                              "Partidas de DS (*.sav *.dsv *.srm *.bin);;Todos (*)");
+        source = QFileDialog::getOpenFileName(this, T("Importar partida de DS"), base_dir_,
+                                              T("Partidas de DS (*.sav *.dsv *.srm *.bin);;Todos (*)"));
     } else {
-        source = QFileDialog::getExistingDirectory(this, "Carpeta con la partida de 3DS (los archivos de la partida, p. ej. de JKSM o Citra)", base_dir_);
+        source = QFileDialog::getExistingDirectory(this, T("Carpeta con la partida de 3DS (los archivos de la partida, p. ej. de JKSM o Citra)"), base_dir_);
     }
     if (source.isEmpty()) return;
-    if (QMessageBox::question(this, "Importar partida",
-            "Tu partida de " + playing_title_ + " se cambiará por la de\n" + QDir::toNativeSeparators(source) + ".\n"
-            "Antes se hace una copia de seguridad de la actual, y el juego se volverá a abrir.\n\n¿Continuar?") != QMessageBox::Yes)
+    if (QMessageBox::question(this, T("Importar partida"),
+            T("Tu partida de ") + playing_title_ + T(" se cambiará por la de\n") + QDir::toNativeSeparators(source) + T(".\n"
+            "Antes se hace una copia de seguridad de la actual, y el juego se volverá a abrir.\n\n¿Continuar?")) != QMessageBox::Yes)
         return;
     QString error;
-    if (QFileInfo::exists(location) && !make_backup(false, error)) { QMessageBox::warning(this, "Importar partida", error); return; }
+    if (QFileInfo::exists(location) && !make_backup(false, error)) { QMessageBox::warning(this, T("Importar partida"), error); return; }
     QString game = current_game_;
     bool done = replace_save_with_game_closed(this, location,
         [&](const QString& loc) {
@@ -531,26 +532,26 @@ void MainWindow::import_save() {
             return out.open(QIODevice::WriteOnly) && out.write(data) == data.size();
         },
         [&] { back_to_library(); }, [&] { launch(game); });
-    show_message(done ? "Partida importada" : "No se pudo importar la partida", 4000);
+    show_message(done ? T("Partida importada") : T("No se pudo importar la partida"), 4000);
 }
 
 void MainWindow::export_save() {
     QString location = save_location();
     if (location.isEmpty() || !QFileInfo::exists(location)) {
-        QMessageBox::information(this, "Exportar partida", "Este juego todavía no tiene partida guardada.");
+        QMessageBox::information(this, T("Exportar partida"), T("Este juego todavía no tiene partida guardada."));
         return;
     }
     QString name = QFileInfo(current_game_).completeBaseName();
     bool ok;
     if (QFileInfo(location).isDir()) {
-        QString dir = QFileDialog::getExistingDirectory(this, "Exportar partida a la carpeta…", base_dir_);
+        QString dir = QFileDialog::getExistingDirectory(this, T("Exportar partida a la carpeta…"), base_dir_);
         if (dir.isEmpty()) return;
-        ok = copy_dir(location, dir + "/" + name + " (partida)");
+        ok = copy_dir(location, dir + "/" + name + T(" (partida)"));
     } else {
-        QString path = QFileDialog::getSaveFileName(this, "Exportar partida", base_dir_ + name + ".sav", "Partidas de DS (*.sav)");
+        QString path = QFileDialog::getSaveFileName(this, T("Exportar partida"), base_dir_ + name + ".sav", T("Partidas de DS (*.sav)"));
         if (path.isEmpty()) return;
         QFile::remove(path);
         ok = QFile::copy(location, path);
     }
-    show_message(ok ? "Partida exportada" : "No se pudo exportar la partida", 3500);
+    show_message(ok ? T("Partida exportada") : T("No se pudo exportar la partida"), 3500);
 }

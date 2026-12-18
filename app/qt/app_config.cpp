@@ -1,32 +1,33 @@
+#include "tr.h"
 #include "app_config.h"
 
 #include <QKeySequence>
 #include <QStringList>
 
 const ControlInfo kControlInfo[CtlCount] = {
-    {"arriba", "Cruceta ↑"},   {"abajo", "Cruceta ↓"}, {"izquierda", "Cruceta ←"}, {"derecha", "Cruceta →"},
+    {"arriba", N("Cruceta ↑")},   {"abajo", N("Cruceta ↓")}, {"izquierda", N("Cruceta ←")}, {"derecha", N("Cruceta →")},
     {"a", "A"},                {"b", "B"},             {"x", "X"},                 {"y", "Y"},
-    {"l", "L"},                {"r", "R"},             {"zl", "ZL (solo 3DS)"},    {"zr", "ZR (solo 3DS)"},
+    {"l", "L"},                {"r", "R"},             {"zl", N("ZL (solo 3DS)")},    {"zr", N("ZR (solo 3DS)")},
     {"start", "Start"},        {"select", "Select"},
-    {"stick_arriba", "Stick ↑ (3DS)"}, {"stick_abajo", "Stick ↓ (3DS)"},
-    {"stick_izquierda", "Stick ← (3DS)"}, {"stick_derecha", "Stick → (3DS)"},
+    {"stick_arriba", N("Stick ↑ (3DS)")}, {"stick_abajo", N("Stick ↓ (3DS)")},
+    {"stick_izquierda", N("Stick ← (3DS)")}, {"stick_derecha", N("Stick → (3DS)")},
 };
 
 const ControlInfo kHotkeyInfo[HkCount] = {
-    {"guardar_estado", "Guardar estado"},
-    {"cargar_estado", "Cargar estado"},
-    {"avance_rapido", "Avance rápido (mantener)"},
-    {"rebobinar", "Rebobinar (mantener)"},
-    {"pausa", "Pausa"},
-    {"ranura_siguiente", "Ranura siguiente"},
-    {"biblioteca", "Menú del juego (pausa, estados, biblioteca)"},
+    {"guardar_estado", N("Guardar estado")},
+    {"cargar_estado", N("Cargar estado")},
+    {"avance_rapido", N("Avance rápido (mantener)")},
+    {"rebobinar", N("Rebobinar (mantener)")},
+    {"pausa", N("Pausa")},
+    {"ranura_siguiente", N("Ranura siguiente")},
+    {"biblioteca", N("Menú del juego (pausa, estados, biblioteca)")},
 };
 
 const char* const kDsBiosValues[2] = {"propias si están", "siempre las libres"};
-const char* const kDsBiosNames[2] = {"Usar las mías si están en la carpeta (si no, las libres)",
-                                     "Usar siempre las libres de melonDS"};
+const char* const kDsBiosNames[2] = {N("Usar las mías si están en la carpeta (si no, las libres)"),
+                                     N("Usar siempre las libres de melonDS")};
 const char* const kDsConsoleValues[2] = {"DS", "DSi (necesita tus archivos de DSi)"};
-const char* const kDsLanguageValues[6] = {"español", "inglés", "francés", "alemán", "italiano", "japonés"};
+const char* const kDsLanguageValues[6] = {N("español"), N("inglés"), N("francés"), N("alemán"), "italiano", N("japonés")};
 
 std::array<int, CtlCount> AppConfig::default_keys() {
     return {Qt::Key_Up, Qt::Key_Down, Qt::Key_Left, Qt::Key_Right,
@@ -123,35 +124,35 @@ QString pad_code_name(int code) {
         case SDL_CONTROLLER_BUTTON_B:             return "B";
         case SDL_CONTROLLER_BUTTON_X:             return "X";
         case SDL_CONTROLLER_BUTTON_Y:             return "Y";
-        case SDL_CONTROLLER_BUTTON_BACK:          return "View";
-        case SDL_CONTROLLER_BUTTON_GUIDE:         return "Botón Xbox";
-        case SDL_CONTROLLER_BUTTON_START:         return "Menu";
-        case SDL_CONTROLLER_BUTTON_LEFTSTICK:     return "Clic stick izq.";
-        case SDL_CONTROLLER_BUTTON_RIGHTSTICK:    return "Clic stick der.";
+        case SDL_CONTROLLER_BUTTON_BACK:          return T("View");
+        case SDL_CONTROLLER_BUTTON_GUIDE:         return T("Botón Xbox");
+        case SDL_CONTROLLER_BUTTON_START:         return T("Menu");
+        case SDL_CONTROLLER_BUTTON_LEFTSTICK:     return T("Clic stick izq.");
+        case SDL_CONTROLLER_BUTTON_RIGHTSTICK:    return T("Clic stick der.");
         case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:  return "LB";
         case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return "RB";
-        case SDL_CONTROLLER_BUTTON_DPAD_UP:       return "Cruceta ↑";
-        case SDL_CONTROLLER_BUTTON_DPAD_DOWN:     return "Cruceta ↓";
-        case SDL_CONTROLLER_BUTTON_DPAD_LEFT:     return "Cruceta ←";
-        case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:    return "Cruceta →";
-        case SDL_CONTROLLER_BUTTON_MISC1:         return "Compartir";
-        case SDL_CONTROLLER_BUTTON_TOUCHPAD:      return "Panel táctil";
+        case SDL_CONTROLLER_BUTTON_DPAD_UP:       return T("Cruceta ↑");
+        case SDL_CONTROLLER_BUTTON_DPAD_DOWN:     return T("Cruceta ↓");
+        case SDL_CONTROLLER_BUTTON_DPAD_LEFT:     return T("Cruceta ←");
+        case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:    return T("Cruceta →");
+        case SDL_CONTROLLER_BUTTON_MISC1:         return T("Compartir");
+        case SDL_CONTROLLER_BUTTON_TOUCHPAD:      return T("Panel táctil");
         default:
             if (code >= SDL_CONTROLLER_BUTTON_PADDLE1 && code <= SDL_CONTROLLER_BUTTON_PADDLE4)
-                return QString("Paleta %1").arg(code - SDL_CONTROLLER_BUTTON_PADDLE1 + 1);
-            return QString("Botón %1").arg(code);
+                return QString(T("Paleta %1")).arg(code - SDL_CONTROLLER_BUTTON_PADDLE1 + 1);
+            return QString(T("Botón %1")).arg(code);
         }
     }
     int axis = (code - PadCode::kAxisBase) / 2;
     bool neg = (code - PadCode::kAxisBase) % 2 == 1;
     switch (axis) {
-    case SDL_CONTROLLER_AXIS_LEFTX:        return neg ? "Stick izq. ←" : "Stick izq. →";
-    case SDL_CONTROLLER_AXIS_LEFTY:        return neg ? "Stick izq. ↑" : "Stick izq. ↓";
-    case SDL_CONTROLLER_AXIS_RIGHTX:       return neg ? "Stick der. ←" : "Stick der. →";
-    case SDL_CONTROLLER_AXIS_RIGHTY:       return neg ? "Stick der. ↑" : "Stick der. ↓";
+    case SDL_CONTROLLER_AXIS_LEFTX:        return neg ? T("Stick izq. ←") : T("Stick izq. →");
+    case SDL_CONTROLLER_AXIS_LEFTY:        return neg ? T("Stick izq. ↑") : T("Stick izq. ↓");
+    case SDL_CONTROLLER_AXIS_RIGHTX:       return neg ? T("Stick der. ←") : T("Stick der. →");
+    case SDL_CONTROLLER_AXIS_RIGHTY:       return neg ? T("Stick der. ↑") : T("Stick der. ↓");
     case SDL_CONTROLLER_AXIS_TRIGGERLEFT:  return "LT";
     case SDL_CONTROLLER_AXIS_TRIGGERRIGHT: return "RT";
-    default:                               return QString("Eje %1%2").arg(axis).arg(neg ? "-" : "+");
+    default:                               return QString(T("Eje %1%2")).arg(axis).arg(neg ? "-" : "+");
     }
 }
 

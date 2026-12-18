@@ -1,3 +1,4 @@
+#include "tr.h"
 #include "library_page.h"
 
 #include <QApplication>
@@ -109,24 +110,24 @@ void draw_badge(QPainter& p, const QPointF& pos, const QString& console, qreal h
 namespace Theme {
 QColor console_color(const QString& console) {
     if (console == "3DS") return QColor(214, 58, 72);
-    if (console == "DS") return QColor(64, 112, 230);
+    if (console == T("DS")) return QColor(64, 112, 230);
     return QColor(110, 110, 120);
 }
 QColor accent() { return QColor(124, 92, 255); }
 QColor background() { return QColor(16, 18, 26); }
 
 QString played_text(qint64 seconds) {
-    if (seconds < 60) return seconds > 0 ? QString("Menos de 1 min jugado") : QString("Sin jugar");
+    if (seconds < 60) return seconds > 0 ? QString(T("Menos de 1 min jugado")) : QString(T("Sin jugar"));
     qint64 h = seconds / 3600, m = (seconds % 3600) / 60;
-    return h > 0 ? QString("%1 h %2 min jugadas").arg(h).arg(m) : QString("%1 min jugados").arg(m);
+    return h > 0 ? QString(T("%1 h %2 min jugadas")).arg(h).arg(m) : QString(T("%1 min jugados")).arg(m);
 }
 
 QString last_played_text(const QDateTime& when) {
     if (!when.isValid()) return QString();
     qint64 days = when.date().daysTo(QDate::currentDate());
-    if (days <= 0) return QString("hoy");
-    if (days == 1) return QString("ayer");
-    if (days < 30) return QString("hace %1 días").arg(days);
+    if (days <= 0) return T("hoy");
+    if (days == 1) return T("ayer");
+    if (days < 30) return QString(T("hace %1 días")).arg(days);
     return when.date().toString("d/M/yyyy");
 }
 } // namespace Theme
@@ -236,7 +237,7 @@ public:
             QRectF right(r.right() - 280, r.top(), 200, r.height());
             QString last = Theme::last_played_text(i.data(LastRole).toDateTime());
             p->drawText(right, Qt::AlignRight | Qt::AlignVCenter,
-                        Theme::played_text(seconds) + (last.isEmpty() ? "" : "\n" + QString("Última vez: ") + last));
+                        Theme::played_text(seconds) + (last.isEmpty() ? "" : "\n" + QString(T("Última vez: ")) + last));
             draw_badge(*p, QPointF(r.right() - 64, r.center().y() - 11), console, 22);
             if (i.data(FavoriteRole).toBool()) draw_star(*p, QPointF(r.right() - 82, r.center().y()), 9);
             p->restore();
@@ -320,7 +321,7 @@ public:
         layout->addWidget(subtitle);
         layout->addStretch(1);
         auto* row = new QHBoxLayout();
-        play = new QPushButton("▶   Jugar", this);
+        play = new QPushButton(T("▶   Jugar"), this);
         play->setCursor(Qt::PointingHandCursor);
         play->setStyleSheet(QString("QPushButton { background: %1; color: white; border: none; border-radius: 19px;"
                                     " padding: 10px 30px; font-size: 16px; font-weight: 700; }"
@@ -348,8 +349,8 @@ public:
         play->setVisible(has_game_);
         more->setVisible(has_game_);
         if (!has_game_) {
-            title->setText("Tu biblioteca");
-            subtitle->setText("Elige tu carpeta de juegos o arrastra aquí un juego de DS o 3DS.");
+            title->setText(T("Tu biblioteca"));
+            subtitle->setText(T("Elige tu carpeta de juegos o arrastra aquí un juego de DS o 3DS."));
             icon_ = cover_ = QImage();
             background_ = QImage();
             update();
@@ -361,7 +362,7 @@ public:
                                      " font-weight: 700; font-size: 12px;").arg(Theme::console_color(console).name()));
         QString when = Theme::last_played_text(i.data(LastRole).toDateTime());
         played->setText(Theme::played_text(i.data(SecondsRole).toLongLong()) +
-                        (when.isEmpty() ? QString() : "  ·  Última vez: " + when));
+                        (when.isEmpty() ? QString() : T("  ·  Última vez: ") + when));
         title->setText(i.data(TitleRole).toString());
         QString sub = i.data(SubtitleRole).toString();
         QString pub = i.data(PublisherRole).toString();
@@ -467,9 +468,9 @@ LibraryPage::LibraryPage(QSettings& settings, QWidget* parent) : QWidget(parent)
     pl->setContentsMargins(4, 3, 4, 3);
     pl->setSpacing(2);
     tabs_ = new QButtonGroup(this);
-    const char* names[4] = {"Todos", "DS", "3DS", "★ Favoritos"};
+    const char* names[4] = {N("Todos"), "DS", "3DS", N("★ Favoritos")};
     for (int t = 0; t < 4; ++t) {
-        auto* b = new QPushButton(QString::fromUtf8(names[t]), pills);
+        auto* b = new QPushButton(T(names[t]), pills);
         b->setCheckable(true);
         b->setCursor(Qt::PointingHandCursor);
         b->setStyleSheet(pill_style());
@@ -479,7 +480,7 @@ LibraryPage::LibraryPage(QSettings& settings, QWidget* parent) : QWidget(parent)
     bl->addWidget(pills);
     bl->addStretch(1);
     search_ = new QLineEdit(bar);
-    search_->setPlaceholderText("Buscar   (Ctrl+F)");
+    search_->setPlaceholderText(T("Buscar   (Ctrl+F)"));
     search_->setClearButtonEnabled(true);
     search_->setFixedWidth(300);
     search_->setStyleSheet("QLineEdit { background: rgba(255,255,255,0.06); color: #e6e9f3;"
@@ -497,7 +498,7 @@ LibraryPage::LibraryPage(QSettings& settings, QWidget* parent) : QWidget(parent)
     auto* section = new QWidget(this);
     auto* sl = new QHBoxLayout(section);
     sl->setContentsMargins(30, 6, 24, 6);
-    auto* heading = new QLabel("Biblioteca", section);
+    auto* heading = new QLabel(T("Biblioteca"), section);
     heading->setStyleSheet("color: white; font-size: 20px; font-weight: 700;");
     count_ = new QLabel(section);
     count_->setStyleSheet("color: rgba(220,224,238,0.6); font-size: 13px;");
@@ -506,17 +507,17 @@ LibraryPage::LibraryPage(QSettings& settings, QWidget* parent) : QWidget(parent)
     sl->addWidget(count_, 0, Qt::AlignBottom);
     sl->addStretch(1);
     sort_ = new QComboBox(section);
-    sort_->addItems({"Ordenar: nombre", "Ordenar: jugado hace poco", "Ordenar: más jugado"});
+    sort_->addItems({T("Ordenar: nombre"), T("Ordenar: jugado hace poco"), T("Ordenar: más jugado")});
     sort_->setStyleSheet(combo_style());
     size_ = new QComboBox(section);
-    size_->addItems({"Portadas pequeñas", "Portadas medianas", "Portadas grandes"});
+    size_->addItems({T("Portadas pequeñas"), T("Portadas medianas"), T("Portadas grandes")});
     size_->setStyleSheet(combo_style());
     grid_button_ = new QToolButton(section);
     grid_button_->setText("▦");
-    grid_button_->setToolTip("Cuadrícula");
+    grid_button_->setToolTip(T("Cuadrícula"));
     list_button_ = new QToolButton(section);
     list_button_->setText("☰");
-    list_button_->setToolTip("Lista");
+    list_button_->setToolTip(T("Lista"));
     for (QToolButton* b : {grid_button_, list_button_}) {
         b->setCheckable(true);
         b->setAutoExclusive(true);
@@ -524,7 +525,7 @@ LibraryPage::LibraryPage(QSettings& settings, QWidget* parent) : QWidget(parent)
     }
     auto* folder = new QToolButton(section);
     folder->setText("📁");
-    folder->setToolTip("Cambiar la carpeta de juegos");
+    folder->setToolTip(T("Cambiar la carpeta de juegos"));
     folder->setStyleSheet(tool_style());
     connect(folder, &QToolButton::clicked, this, &LibraryPage::choose_folder_requested);
     sl->addWidget(sort_);
@@ -567,7 +568,7 @@ LibraryPage::LibraryPage(QSettings& settings, QWidget* parent) : QWidget(parent)
     empty_->setWordWrap(true);
     empty_->setStyleSheet("color: rgba(220,224,238,0.7); font-size: 15px;");
     el->addWidget(empty_);
-    empty_button_ = new QPushButton("Elegir carpeta de juegos…", empty_box_);
+    empty_button_ = new QPushButton(T("Elegir carpeta de juegos…"), empty_box_);
     empty_button_->setStyleSheet(QString("QPushButton { background: %1; color: white; border: none; border-radius: 16px;"
                                          " padding: 8px 22px; font-weight: 700; }").arg(Theme::accent().name()));
     connect(empty_button_, &QPushButton::clicked, this, &LibraryPage::choose_folder_requested);
@@ -576,12 +577,12 @@ LibraryPage::LibraryPage(QSettings& settings, QWidget* parent) : QWidget(parent)
     body_->addWidget(empty_box_);
     outer->addWidget(body, 1);
 
-    auto* hint = new QLabel("Doble clic o Intro para jugar  ·  Clic derecho para más opciones  ·  "
-                            "Arrastra aquí una carpeta o un juego", this);
+    auto* hint = new QLabel(T("Doble clic o Intro para jugar  ·  Clic derecho para más opciones  ·  "
+                            "Arrastra aquí una carpeta o un juego"), this);
     hint->setStyleSheet("color: rgba(220,224,238,0.45); font-size: 12px; padding: 6px 30px 10px 30px;");
     outer->addWidget(hint);
     hint_ = hint;
-    pad_hint_ = new QLabel(QString::fromUtf8("Ⓐ Jugar    Ⓨ Favorito    LB / RB Pestañas    Botón Xbox en el juego: menú"), this);
+    pad_hint_ = new QLabel(T("Ⓐ Jugar    Ⓨ Favorito    LB / RB Pestañas    Botón Xbox en el juego: menú"), this);
     pad_hint_->setAlignment(Qt::AlignCenter);
     pad_hint_->setStyleSheet("color: rgba(235,238,248,0.85); font-size: 22px; padding: 10px 30px 18px 30px;");
     pad_hint_->hide();
@@ -709,9 +710,9 @@ void LibraryPage::set_games(const QList<LibraryGame>& games, const QString& fold
     bool empty = games.isEmpty();
     body_->setCurrentWidget(empty ? empty_box_ : static_cast<QWidget*>(view_));
     empty_->setText(folder.isEmpty()
-        ? "Todavía no hay carpeta de juegos.\nElige la carpeta donde guardas tus juegos de DS y 3DS, o arrástrala a esta ventana."
-        : QString("No hay juegos de DS ni de 3DS en\n%1").arg(QDir::toNativeSeparators(folder)));
-    empty_button_->setText(folder.isEmpty() ? "Elegir carpeta de juegos…" : "Elegir otra carpeta…");
+        ? T("Todavía no hay carpeta de juegos.\nElige la carpeta donde guardas tus juegos de DS y 3DS, o arrástrala a esta ventana.")
+        : QString(T("No hay juegos de DS ni de 3DS en\n%1")).arg(QDir::toNativeSeparators(folder)));
+    empty_button_->setText(folder.isEmpty() ? T("Elegir carpeta de juegos…") : T("Elegir otra carpeta…"));
     update_count();
     update_hero();
 }
@@ -738,26 +739,26 @@ void LibraryPage::update_hero() { hero_->set_game(view_->currentIndex()); }
 
 void LibraryPage::update_count() {
     int shown = filter_->rowCount(), total = model_->rowCount();
-    QString n = shown == 1 ? "1 juego" : QString("%1 juegos").arg(shown);
-    count_->setText(shown == total ? n : QString("%1 de %2").arg(n).arg(total));
+    QString n = shown == 1 ? T("1 juego") : QString(T("%1 juegos")).arg(shown);
+    count_->setText(shown == total ? n : QString(T("%1 de %2")).arg(n).arg(total));
 }
 
 QMenu* LibraryPage::game_menu(const QString& path) {
     auto* menu = new QMenu(this);
     if (path.isEmpty()) return menu;
-    connect(menu->addAction("▶  Jugar"), &QAction::triggered, this, [this, path] { emit launch_requested(path); });
-    connect(menu->addAction(is_favorite(path) ? "★  Quitar de favoritos" : "☆  Añadir a favoritos"), &QAction::triggered, this,
+    connect(menu->addAction(T("▶  Jugar")), &QAction::triggered, this, [this, path] { emit launch_requested(path); });
+    connect(menu->addAction(is_favorite(path) ? T("★  Quitar de favoritos") : T("☆  Añadir a favoritos")), &QAction::triggered, this,
             [this, path] { toggle_favorite(path); });
     menu->addSeparator();
-    connect(menu->addAction("Elegir portada…"), &QAction::triggered, this, [this, path] { emit set_cover_requested(path); });
+    connect(menu->addAction(T("Elegir portada…")), &QAction::triggered, this, [this, path] { emit set_cover_requested(path); });
     bool has_cover = false;
     for (int r = 0; r < model_->rowCount(); ++r)
         if (model_->item(r)->data(PathRole).toString() == path) has_cover = !model_->item(r)->data(CoverRole).value<QImage>().isNull();
-    QAction* remove = menu->addAction("Quitar portada");
+    QAction* remove = menu->addAction(T("Quitar portada"));
     remove->setEnabled(has_cover);
     connect(remove, &QAction::triggered, this, [this, path] { emit remove_cover_requested(path); });
     menu->addSeparator();
-    connect(menu->addAction("Abrir la carpeta del juego"), &QAction::triggered, this,
+    connect(menu->addAction(T("Abrir la carpeta del juego")), &QAction::triggered, this,
             [this, path] { emit open_folder_requested(path); });
     return menu;
 }

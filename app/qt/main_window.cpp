@@ -1,3 +1,4 @@
+#include "tr.h"
 #include "main_window.h"
 #include "maxds_version.h"
 
@@ -58,7 +59,7 @@ const LayoutKeys kLayouts[] = {
      "citra_swap_screen", {"Top", "Bottom"}},
     {"melonds_layout", {"vertical", "horizontal", "grande", "una"}, "melonds_swap", {"no", "si"}},
 };
-const char* kLayoutNames[4] = {"Arriba y abajo", "Lado a lado", "Pantalla grande y pequeña", "Solo una pantalla"};
+const char* kLayoutNames[4] = {N("Arriba y abajo"), N("Lado a lado"), N("Pantalla grande y pequeña"), N("Solo una pantalla")};
 const char* kResolutionKey = "citra_resolution_factor";
 const char* kApiKey = "citra_graphics_api"; // Auto | Vulkan | OpenGL | Software
 
@@ -92,7 +93,7 @@ MainWindow::MainWindow(const LaunchOptions& options, QWidget* parent)
     cores_ = discover_cores((base_dir_ + "cores").toStdString());
     for (const auto& c : cores_) std::printf("Núcleo disponible: %s (%s)\n", c.name.c_str(), c.console.c_str());
 
-    setWindowTitle("MaxDs+");
+    setWindowTitle(QString("MaxDs+"));
     setAcceptDrops(true);
 
     stack_ = new QStackedWidget(this);
@@ -197,36 +198,36 @@ QAction* MainWindow::add_action(QMenu* menu, const QString& text, const QKeySequ
 
 void MainWindow::build_menus() {
     // ---- Archivo
-    QMenu* file = menuBar()->addMenu("&Archivo");
-    add_action(file, "&Abrir juego…", QKeySequence("Ctrl+O"), &MainWindow::open_game_dialog);
-    recent_menu_ = file->addMenu("Juegos &recientes");
+    QMenu* file = menuBar()->addMenu(T("&Archivo"));
+    add_action(file, T("&Abrir juego…"), QKeySequence("Ctrl+O"), &MainWindow::open_game_dialog);
+    recent_menu_ = file->addMenu(T("Juegos &recientes"));
     file->addSeparator();
-    add_action(file, "Elegir &carpeta de juegos…", {}, &MainWindow::choose_folder);
-    act_close_ = add_action(file, "&Volver a la biblioteca", QKeySequence("Ctrl+W"), &MainWindow::back_to_library);
+    add_action(file, T("Elegir &carpeta de juegos…"), {}, &MainWindow::choose_folder);
+    act_close_ = add_action(file, T("&Volver a la biblioteca"), QKeySequence("Ctrl+W"), &MainWindow::back_to_library);
     file->addSeparator();
-    act_save_ = add_action(file, "&Guardar estado (ranura actual)", QKeySequence("F5"), &MainWindow::save_state);
-    act_load_ = add_action(file, "C&argar estado (ranura actual)", QKeySequence("F9"), &MainWindow::load_state);
-    save_menu_ = file->addMenu("Guardar estado en…");
-    load_menu_ = file->addMenu("Cargar estado de…");
-    QMenu* slot_menu = file->addMenu("Ranura actual");
+    act_save_ = add_action(file, T("&Guardar estado (ranura actual)"), QKeySequence("F5"), &MainWindow::save_state);
+    act_load_ = add_action(file, T("C&argar estado (ranura actual)"), QKeySequence("F9"), &MainWindow::load_state);
+    save_menu_ = file->addMenu(T("Guardar estado en…"));
+    load_menu_ = file->addMenu(T("Cargar estado de…"));
+    QMenu* slot_menu = file->addMenu(T("Ranura actual"));
     slot_group_ = new QActionGroup(this);
     for (int i = 0; i < 10; ++i) {
-        QAction* a = slot_menu->addAction(QString("Ranura %1").arg(i));
+        QAction* a = slot_menu->addAction(QString(T("Ranura %1")).arg(i));
         a->setCheckable(true);
         a->setChecked(i == slot_);
         slot_group_->addAction(a);
         connect(a, &QAction::triggered, this, [this, i] { select_slot(i); });
     }
     slot_menu->addSeparator();
-    QAction* prev_slot = add_action(slot_menu, "Ranura anterior", QKeySequence("F6"), nullptr);
+    QAction* prev_slot = add_action(slot_menu, T("Ranura anterior"), QKeySequence("F6"), nullptr);
     connect(prev_slot, &QAction::triggered, this, [this] { select_slot((slot_ + 9) % 10); });
-    QAction* next_slot = add_action(slot_menu, "Ranura siguiente", QKeySequence("F7"), nullptr);
+    QAction* next_slot = add_action(slot_menu, T("Ranura siguiente"), QKeySequence("F7"), nullptr);
     connect(next_slot, &QAction::triggered, this, [this] { select_slot((slot_ + 1) % 10); });
     auto fill_slots = [this](QMenu* menu, bool saving) {
         menu->clear();
         for (int i = 0; i < 10; ++i) {
             std::string when = session_.state_time(i);
-            QString text = QString("Ranura %1").arg(i) + (when.empty() ? "   (vacía)" : "   " + QString::fromStdString(when));
+            QString text = QString(T("Ranura %1")).arg(i) + (when.empty() ? T("   (vacía)") : "   " + QString::fromStdString(when));
             QAction* a = menu->addAction(text);
             a->setEnabled(saving || !when.empty());
             connect(a, &QAction::triggered, this, [this, i, saving] {
@@ -238,69 +239,69 @@ void MainWindow::build_menus() {
     connect(save_menu_, &QMenu::aboutToShow, this, [this, fill_slots] { fill_slots(save_menu_, true); });
     connect(load_menu_, &QMenu::aboutToShow, this, [this, fill_slots] { fill_slots(load_menu_, false); });
     file->addSeparator();
-    QAction* quit = add_action(file, "&Salir", QKeySequence("Ctrl+Q"), nullptr);
+    QAction* quit = add_action(file, T("&Salir"), QKeySequence("Ctrl+Q"), nullptr);
     connect(quit, &QAction::triggered, this, &QWidget::close);
     build_file_extras(file, quit);
 
     // ---- Sistema
-    QMenu* system = menuBar()->addMenu("&Sistema");
-    act_pause_ = add_action(system, "&Pausa", QKeySequence("Ctrl+P"), &MainWindow::toggle_pause);
+    QMenu* system = menuBar()->addMenu(T("&Sistema"));
+    act_pause_ = add_action(system, T("&Pausa"), QKeySequence("Ctrl+P"), &MainWindow::toggle_pause);
     act_pause_->setCheckable(true);
-    act_reset_ = add_action(system, "&Reiniciar", QKeySequence("F1"), &MainWindow::reset_game);
+    act_reset_ = add_action(system, T("&Reiniciar"), QKeySequence("F1"), &MainWindow::reset_game);
     system->addSeparator();
-    act_fast_ = system->addAction("&Avance rápido (o mantén Tab)");
+    act_fast_ = system->addAction(T("&Avance rápido (o mantén Tab)"));
     act_fast_->setCheckable(true);
     connect(act_fast_, &QAction::toggled, this, [this](bool on) {
         fast_forward_ = on;
         if (!on) next_frame_ns_ = clock_.nsecsElapsed();
     });
     system->addSeparator();
-    act_cheats_ = add_action(system, "&Trucos…", QKeySequence("Ctrl+T"), &MainWindow::open_cheats);
-    act_rewind_ = system->addAction("Activar &rebobinar (mantén R para usarlo)");
+    act_cheats_ = add_action(system, T("&Trucos…"), QKeySequence("Ctrl+T"), &MainWindow::open_cheats);
+    act_rewind_ = system->addAction(T("Activar &rebobinar (mantén R para usarlo)"));
     act_rewind_->setCheckable(true);
     act_rewind_->setChecked(settings_.value("rebobinar/activo", false).toBool());
     connect(act_rewind_, &QAction::toggled, this, [this](bool on) {
         settings_.setValue("rebobinar/activo", on);
         rewind_.clear();
         frames_since_snapshot_ = 0;
-        if (session_.active()) show_message(on ? "Rebobinar activado" : "Rebobinar desactivado");
+        if (session_.active()) show_message(on ? T("Rebobinar activado") : T("Rebobinar desactivado"));
     });
 
     build_system_extras(system);
     build_media_menu(system);
 
     // ---- Ver
-    QMenu* view = menuBar()->addMenu("&Ver");
-    act_fullscreen_ = add_action(view, "&Pantalla completa", QKeySequence("F11"), &MainWindow::toggle_fullscreen);
+    QMenu* view = menuBar()->addMenu(T("&Ver"));
+    act_fullscreen_ = add_action(view, T("&Pantalla completa"), QKeySequence("F11"), &MainWindow::toggle_fullscreen);
     act_fullscreen_->setCheckable(true);
-    act_couch_ = add_action(view, "Modo &sofá (todo con el mando)", QKeySequence("F10"), nullptr);
+    act_couch_ = add_action(view, T("Modo &sofá (todo con el mando)"), QKeySequence("F10"), nullptr);
     act_couch_->setCheckable(true);
     connect(act_couch_, &QAction::triggered, this, [this](bool on) { set_couch_mode(on); });
-    QMenu* size_menu = view->addMenu("&Tamaño de ventana");
+    QMenu* size_menu = view->addMenu(T("&Tamaño de ventana"));
     for (int s = 1; s <= 4; ++s) {
         QAction* a = add_action(size_menu, QString("×%1").arg(s), QKeySequence(QString("Ctrl+%1").arg(s)), nullptr);
         connect(a, &QAction::triggered, this, [this, s] { set_window_scale(s); });
         scale_actions_.push_back(a);
     }
     view->addSeparator();
-    QMenu* layout_menu = view->addMenu("&Disposición de pantallas");
+    QMenu* layout_menu = view->addMenu(T("&Disposición de pantallas"));
     layout_group_ = new QActionGroup(this);
     for (int i = 0; i < 4; ++i) {
-        QAction* a = layout_menu->addAction(kLayoutNames[i]);
+        QAction* a = layout_menu->addAction(T(kLayoutNames[i]));
         a->setCheckable(true);
         layout_group_->addAction(a);
         connect(a, &QAction::triggered, this, [this, i] { set_layout(i); });
         layout_actions_.push_back(a);
     }
-    act_swap_ = add_action(view, "&Intercambiar pantallas", QKeySequence("Ctrl+I"), &MainWindow::toggle_swap);
+    act_swap_ = add_action(view, T("&Intercambiar pantallas"), QKeySequence("Ctrl+I"), &MainWindow::toggle_swap);
     act_swap_->setCheckable(true);
-    act_split_ = add_action(view, "Pantalla inferior en otra &ventana", QKeySequence("Ctrl+D"), nullptr);
+    act_split_ = add_action(view, T("Pantalla inferior en otra &ventana"), QKeySequence("Ctrl+D"), nullptr);
     act_split_->setCheckable(true);
     split_ = opts_.split || settings_.value("pantallas_separadas", false).toBool();
     act_split_->setChecked(split_);
     connect(act_split_, &QAction::triggered, this, [this](bool on) { set_split(on); });
     view->addSeparator();
-    api_menu_ = view->addMenu("&Motor gráfico (3DS)");
+    api_menu_ = view->addMenu(T("&Motor gráfico (3DS)"));
     api_group_ = new QActionGroup(this);
     for (const char* name : {"OpenGL", "Vulkan"}) {
         QAction* a = api_menu_->addAction(name);
@@ -310,15 +311,15 @@ void MainWindow::build_menus() {
             if (session_.active() && session_.has_option(kApiKey)) store_option(kApiKey, name);
             else settings_.setValue(QString("opciones_Azahar/") + kApiKey, name);
             bool running_3ds = session_.active() && session_.has_option(kApiKey);
-            show_message(running_3ds ? QString("Motor gráfico: %1 (se usará al volver a abrir el juego)").arg(name)
-                                     : QString("Motor gráfico de 3DS: %1").arg(name));
+            show_message(running_3ds ? QString(T("Motor gráfico: %1 (se usará al volver a abrir el juego)")).arg(name)
+                                     : QString(T("Motor gráfico de 3DS: %1")).arg(name));
         });
     }
     {
         QString api = settings_.value(QString("opciones_Azahar/") + kApiKey, "OpenGL").toString();
         for (QAction* a : api_group_->actions()) a->setChecked(a->text() == api || (a->text() == "OpenGL" && api != "Vulkan"));
     }
-    resolution_menu_ = view->addMenu("&Resolución interna (3DS)");
+    resolution_menu_ = view->addMenu(T("&Resolución interna (3DS)"));
     resolution_group_ = new QActionGroup(this);
     for (int f = 1; f <= 5; ++f) {
         QAction* a = resolution_menu_->addAction(QString("×%1  (%2×%3)").arg(f).arg(400 * f).arg(240 * f));
@@ -327,22 +328,22 @@ void MainWindow::build_menus() {
         connect(a, &QAction::triggered, this, [this, f] { set_resolution(f); });
         resolution_actions_.push_back(a);
     }
-    QMenu* filter_menu = view->addMenu("&Filtro de imagen");
+    QMenu* filter_menu = view->addMenu(T("&Filtro de imagen"));
     filter_group_ = new QActionGroup(this);
     const char* filter_names[Video::FilterCount] = {
-        "Píxeles nítidos (recomendado)", "Suave", "Píxeles exactos (sin suavizar)",
-        "Líneas de TV (scanlines)", "Rejilla LCD (como la pantalla real)"};
+        N("Píxeles nítidos (recomendado)"), N("Suave"), N("Píxeles exactos (sin suavizar)"),
+        N("Líneas de TV (scanlines)"), N("Rejilla LCD (como la pantalla real)")};
     // Antes había solo "Imagen suave": se respeta lo que tuviera elegido.
     int default_filter = settings_.value("imagen_suave", false).toBool() ? Video::FilterSmooth : Video::FilterSharp;
     int filter = std::clamp(settings_.value("imagen/filtro", default_filter).toInt(), 0, Video::FilterCount - 1);
     for (int i = 0; i < Video::FilterCount; ++i) {
-        QAction* a = filter_menu->addAction(QString::fromUtf8(filter_names[i]));
+        QAction* a = filter_menu->addAction(T(filter_names[i]));
         a->setCheckable(true);
         a->setChecked(i == filter);
         filter_group_->addAction(a);
         connect(a, &QAction::triggered, this, [this, i] { set_filter(i); });
     }
-    QAction* next_filter = add_action(filter_menu, "Siguiente filtro", QKeySequence("F8"), nullptr);
+    QAction* next_filter = add_action(filter_menu, T("Siguiente filtro"), QKeySequence("F8"), nullptr);
     connect(next_filter, &QAction::triggered, this, [this] { set_filter((session_.video.filter() + 1) % Video::FilterCount); });
     build_view_extras(view);
     if (opts_.rewind_at > 0) { QSignalBlocker block(act_rewind_); act_rewind_->setChecked(true); } // sin guardarlo
@@ -351,25 +352,26 @@ void MainWindow::build_menus() {
     session_.video.set_filter(filter);
 
     // ---- Config
-    QMenu* config = menuBar()->addMenu("&Config");
+    QMenu* config = menuBar()->addMenu(T("&Config"));
     struct ConfigEntry { const char* text; ConfigDialog::Page page; };
     const ConfigEntry entries[] = {
-        {"&Controles…", ConfigDialog::PageControls},  {"&Atajos del mando…", ConfigDialog::PageHotkeys},
-        {"A&udio…", ConfigDialog::PageAudio},         {"&Carpetas…", ConfigDialog::PageFolders},
-        {"&DS (BIOS e idioma)…", ConfigDialog::PageDs},
+        {N("&Controles…"), ConfigDialog::PageControls},  {N("&Atajos del mando…"), ConfigDialog::PageHotkeys},
+        {N("A&udio…"), ConfigDialog::PageAudio},         {N("&Carpetas…"), ConfigDialog::PageFolders},
+        {N("&DS (BIOS e idioma)…"), ConfigDialog::PageDs},
     };
     for (const ConfigEntry& e : entries) {
         ConfigDialog::Page page = e.page;
-        connect(config->addAction(QString::fromUtf8(e.text)), &QAction::triggered, this, [this, page] { open_config(page); });
+        connect(config->addAction(T(e.text)), &QAction::triggered, this, [this, page] { open_config(page); });
     }
     config->addSeparator();
-    act_core_options_ = add_action(config, "&Opciones del núcleo…", {}, &MainWindow::open_core_options);
+    act_core_options_ = add_action(config, T("&Opciones del núcleo…"), {}, &MainWindow::open_core_options);
+    build_language_menu(config);
 
     // ---- Ayuda
-    QMenu* help = menuBar()->addMenu("Ay&uda");
-    add_action(help, "&Teclas y controles", {}, &MainWindow::show_controls_help);
+    QMenu* help = menuBar()->addMenu(T("Ay&uda"));
+    add_action(help, T("&Teclas y controles"), {}, &MainWindow::show_controls_help);
     build_update_menu(help);
-    add_action(help, "&Acerca de", {}, &MainWindow::show_about);
+    add_action(help, T("&Acerca de"), {}, &MainWindow::show_about);
 
     update_recent_menu();
 }
@@ -421,7 +423,7 @@ void MainWindow::apply_cheats() {
 void MainWindow::open_cheats() {
     if (!session_.active()) return;
     if (!session_.supports_cheats()) {
-        QMessageBox::information(this, "Trucos", "Este núcleo no admite trucos.");
+        QMessageBox::information(this, T("Trucos"), T("Este núcleo no admite trucos."));
         return;
     }
     QString path = cheats_path(QString::fromStdString(session_.game_path()));
@@ -431,11 +433,11 @@ void MainWindow::open_cheats() {
     CheatsDialog dialog(read_cheat_file(path), QString::fromStdString(session_.console()), playing_title_, this);
     if (dialog.exec() == QDialog::Accepted) {
         if (!write_cheat_file(path, dialog.cheats()))
-            QMessageBox::warning(this, "Trucos", "No se pudo guardar el archivo de trucos:\n" + path);
+            QMessageBox::warning(this, T("Trucos"), T("No se pudo guardar el archivo de trucos:\n") + path);
         apply_cheats();
         int on = 0;
         for (const CheatEntry& c : dialog.cheats()) on += c.enabled ? 1 : 0;
-        show_message(on ? QString("Trucos activos: %1").arg(on) : QString("Sin trucos activos"));
+        show_message(on ? QString(T("Trucos activos: %1")).arg(on) : QString(T("Sin trucos activos")));
     }
     next_frame_ns_ = clock_.nsecsElapsed();
     if (was_running) frame_timer_.start(0);
@@ -488,12 +490,12 @@ void MainWindow::refresh_library() {
 }
 
 void MainWindow::set_cover(const QString& game) {
-    QString file = QFileDialog::getOpenFileName(this, "Elegir portada para " + display_title(game), QString(),
-                                                "Imágenes (*.png *.jpg *.jpeg *.bmp *.gif)");
+    QString file = QFileDialog::getOpenFileName(this, T("Elegir portada para ") + display_title(game), QString(),
+                                                T("Imágenes (*.png *.jpg *.jpeg *.bmp *.gif)"));
     if (file.isEmpty()) return;
     QImage img(file);
     if (img.isNull()) {
-        QMessageBox::warning(this, "Portada", "No se pudo leer esa imagen.");
+        QMessageBox::warning(this, T("Portada"), T("No se pudo leer esa imagen."));
         return;
     }
     if (img.width() > 720 || img.height() > 720) img = img.scaled(720, 720, Qt::KeepAspectRatio, Qt::SmoothTransformation);
@@ -501,7 +503,7 @@ void MainWindow::set_cover(const QString& game) {
     QString stem = QFileInfo(game).completeBaseName();
     for (const char* ext : {".jpg", ".jpeg"}) QFile::remove(covers_dir() + QDir::separator() + stem + ext);
     if (!img.save(covers_dir() + QDir::separator() + stem + ".png")) {
-        QMessageBox::warning(this, "Portada", "No se pudo guardar la portada en " + covers_dir());
+        QMessageBox::warning(this, T("Portada"), T("No se pudo guardar la portada en ") + covers_dir());
         return;
     }
     refresh_library();
@@ -549,7 +551,7 @@ void MainWindow::flush_play_time() {
     play_clock_.invalidate();
 }
 void MainWindow::choose_folder() {
-    QString dir = QFileDialog::getExistingDirectory(this, "Carpeta de juegos", games_folder());
+    QString dir = QFileDialog::getExistingDirectory(this, T("Carpeta de juegos"), games_folder());
     if (dir.isEmpty()) return;
     config_.games_dir = dir;
     settings_.setValue("carpeta_juegos", dir);
@@ -561,12 +563,12 @@ void MainWindow::open_game_dialog() {
     for (const auto& c : cores_) {
         QStringList exts;
         for (const auto& e : c.extensions) exts << "*." + QString::fromStdString(e);
-        patterns << QString("Juegos de %1 (%2)").arg(QString::fromStdString(c.console), exts.join(' '));
+        patterns << QString(T("Juegos de %1 (%2)")).arg(QString::fromStdString(c.console), exts.join(' '));
     }
     QStringList all;
     for (const auto& c : cores_) for (const auto& e : c.extensions) all << "*." + QString::fromStdString(e);
-    patterns.prepend(QString("Todos los juegos (%1)").arg(all.join(' ')));
-    QString path = QFileDialog::getOpenFileName(this, "Abrir juego", games_folder(), patterns.join(";;"));
+    patterns.prepend(QString(T("Todos los juegos (%1)")).arg(all.join(' ')));
+    QString path = QFileDialog::getOpenFileName(this, T("Abrir juego"), games_folder(), patterns.join(";;"));
     if (!path.isEmpty()) launch(path);
 }
 
@@ -576,9 +578,9 @@ bool MainWindow::launch(const QString& path) {
     if (core_path.empty()) {
         int idx = core_for_file(cores_, native.toStdString());
         if (idx < 0) {
-            QString msg = QString("No hay ningún núcleo para los archivos .%1").arg(QFileInfo(path).suffix());
+            QString msg = QString(T("No hay ningún núcleo para los archivos .%1")).arg(QFileInfo(path).suffix());
             std::fprintf(stderr, "%s\n", msg.toUtf8().constData());
-            if (opts_.frames <= 0) QMessageBox::warning(this, "Abrir juego", msg);
+            if (opts_.frames <= 0) QMessageBox::warning(this, T("Abrir juego"), msg);
             return false;
         }
         core_path = cores_[idx].path;
@@ -598,10 +600,10 @@ bool MainWindow::launch(const QString& path) {
     add_launch_extras(core_name, core_options);
     if (!opts_.graphics_api.isEmpty()) core_options[kApiKey] = opts_.graphics_api.toStdString(); // pruebas
     if (!session_.start(core_path, native.toStdString(), console, core_options, error)) {
-        QString msg = QString("No se pudo abrir %1:\n%2").arg(QFileInfo(path).fileName(), QString::fromStdString(error));
+        QString msg = QString(T("No se pudo abrir %1:\n%2")).arg(QFileInfo(path).fileName(), QString::fromStdString(error));
         std::fprintf(stderr, "Error: %s\n", error.c_str());
         back_to_library();
-        if (opts_.frames <= 0) QMessageBox::warning(this, "Abrir juego", msg);
+        if (opts_.frames <= 0) QMessageBox::warning(this, T("Abrir juego"), msg);
         return false;
     }
 
@@ -612,7 +614,7 @@ bool MainWindow::launch(const QString& path) {
         add_recent(native);
     }
     playing_title_ = native.isEmpty() ? QString::fromStdString(session_.game_title()) : display_title(native);
-    setWindowTitle(QString("%1 (%2) - MaxDs+").arg(playing_title_, QString::fromStdString(session_.console())));
+    setWindowTitle(QString(T("%1 (%2) - MaxDs+")).arg(playing_title_, QString::fromStdString(session_.console())));
     start_play_time(native);
     apply_cheats();
     after_launch_extras();
@@ -644,7 +646,7 @@ void MainWindow::back_to_library() {
     message_.clear();
     current_game_.clear();
     stack_->setCurrentWidget(library_page_);
-    setWindowTitle("MaxDs+");
+    setWindowTitle(QString("MaxDs+"));
     if (!isFullScreen() && !isMaximized()) resize(kLibraryWidth, kLibraryHeight);
     refresh_library();
     update_actions();
@@ -661,10 +663,10 @@ void MainWindow::update_recent_menu() {
         a->setToolTip(path);
         connect(a, &QAction::triggered, this, [this, path] { launch(path); });
     }
-    if (recent.isEmpty()) recent_menu_->addAction("(ninguno)")->setEnabled(false);
+    if (recent.isEmpty()) recent_menu_->addAction(T("(ninguno)"))->setEnabled(false);
     else {
         recent_menu_->addSeparator();
-        connect(recent_menu_->addAction("Borrar la lista"), &QAction::triggered, this, [this] {
+        connect(recent_menu_->addAction(T("Borrar la lista")), &QAction::triggered, this, [this] {
             settings_.remove("recientes");
             update_recent_menu();
         });
@@ -709,10 +711,10 @@ void MainWindow::tick() {
     bool want_rewind = rewind_key_ || rewind_pad_ || test_rewind_left_ > 0;
     if (want_rewind && !rewind_empty_shown_) {
         if (!act_rewind_->isChecked()) {
-            show_message("Rebobinar está desactivado: actívalo en Sistema → Activar rebobinar");
+            show_message(T("Rebobinar está desactivado: actívalo en Sistema → Activar rebobinar"));
             rewind_empty_shown_ = true;
         } else if (rewind_unavailable_) {
-            show_message("Rebobinar no está disponible en 3DS (guardar el estado es demasiado lento)");
+            show_message(T("Rebobinar no está disponible en 3DS (guardar el estado es demasiado lento)"));
             rewind_empty_shown_ = true;
         }
     }
@@ -722,7 +724,7 @@ void MainWindow::tick() {
         was_rewinding_ = rewinding;
         session_.audio.set_volume(config_.volume, config_.muted || rewinding); // el sonido al revés solo molesta
         session_.audio.clear();
-        if (rewinding) show_message("⏪ Rebobinando…");
+        if (rewinding) show_message(T("⏪ Rebobinando…"));
         else refresh_message();
     }
     if (rewinding) {
@@ -731,7 +733,7 @@ void MainWindow::tick() {
             session_.restore(state);
             frames_since_snapshot_ = 0;
         } else if (!rewind_empty_shown_) {
-            show_message("No se puede rebobinar más");
+            show_message(T("No se puede rebobinar más"));
             rewind_empty_shown_ = true;
         }
         session_.run_frame(); // dibuja ese momento
@@ -802,7 +804,7 @@ void MainWindow::tick() {
     qint64 now = clock_.nsecsElapsed();
     if (now - fps_timer_ns_ >= 1000000000LL) {
         double fps = fps_count_ * 1e9 / double(now - fps_timer_ns_);
-        setWindowTitle(QString("%1 (%2) - %3 fps - MaxDs+")
+        setWindowTitle(QString(T("%1 (%2) - %3 fps - MaxDs+"))
                            .arg(playing_title_, QString::fromStdString(session_.console()))
                            .arg(fps, 0, 'f', 1));
         fps_timer_ns_ = now;
@@ -937,7 +939,7 @@ void MainWindow::reset_game() {
     session_.reset();
     apply_cheats();
     rewind_.clear();
-    show_message("Juego reiniciado");
+    show_message(T("Juego reiniciado"));
 }
 
 void MainWindow::save_state() {
@@ -961,8 +963,8 @@ void MainWindow::select_slot(int slot) {
     slot_group_->actions()[slot]->setChecked(true);
     if (!session_.active()) return;
     std::string when = session_.state_time(slot);
-    show_message(when.empty() ? QString("Ranura %1  (vacía)").arg(slot)
-                              : QString("Ranura %1  ·  guardado %2").arg(slot).arg(QString::fromStdString(when)));
+    show_message(when.empty() ? QString(T("Ranura %1  (vacía)")).arg(slot)
+                              : QString(T("Ranura %1  ·  guardado %2")).arg(slot).arg(QString::fromStdString(when)));
 }
 
 void MainWindow::toggle_fullscreen() {
@@ -1006,7 +1008,7 @@ void MainWindow::set_split(bool on) {
     if (!opts_.split) settings_.setValue("pantallas_separadas", on);
     apply_split();
     if (session_.active())
-        show_message(on ? "Pantalla inferior en otra ventana" : "Las dos pantallas en esta ventana");
+        show_message(on ? T("Pantalla inferior en otra ventana") : T("Las dos pantallas en esta ventana"));
 }
 
 void MainWindow::apply_split() {
@@ -1066,7 +1068,7 @@ void MainWindow::set_layout(int layout) {
     if (!keys) return;
     session_.set_option(keys->key, keys->values[layout]);
     store_option(keys->key, keys->values[layout]);
-    show_message(QString("Pantallas: %1").arg(kLayoutNames[layout]));
+    show_message(QString(T("Pantallas: %1")).arg(T(kLayoutNames[layout])));
 }
 
 void MainWindow::toggle_swap() {
@@ -1077,7 +1079,7 @@ void MainWindow::toggle_swap() {
     session_.set_option(keys->swap_key, value);
     store_option(keys->swap_key, value);
     act_swap_->setChecked(!swapped);
-    show_message(swapped ? "Pantallas en su orden normal" : "Pantallas intercambiadas");
+    show_message(swapped ? T("Pantallas en su orden normal") : T("Pantallas intercambiadas"));
 }
 
 void MainWindow::set_resolution(int factor) {
@@ -1085,7 +1087,7 @@ void MainWindow::set_resolution(int factor) {
     session_.set_option(kResolutionKey, std::to_string(factor));
     store_option(kResolutionKey, std::to_string(factor));
     session_.video.set_native_scale(factor);
-    show_message(QString("Resolución interna ×%1").arg(factor));
+    show_message(QString(T("Resolución interna ×%1")).arg(factor));
 }
 
 void MainWindow::set_filter(int filter) {
@@ -1094,7 +1096,7 @@ void MainWindow::set_filter(int filter) {
     session_.video.set_filter(filter);
     if (per_game_active()) settings_.setValue(per_game_group() + "/filtro", filter);
     else settings_.setValue("imagen/filtro", filter);
-    if (session_.active()) show_message("Filtro: " + filter_group_->actions()[filter]->text());
+    if (session_.active()) show_message(T("Filtro: ") + filter_group_->actions()[filter]->text());
     render_requested();
 }
 
@@ -1102,10 +1104,10 @@ void MainWindow::open_core_options() {
     if (!session_.active()) return;
     const CoreEnvState& env = session_.env();
     QDialog dialog(this);
-    dialog.setWindowTitle(QString("Opciones de %1 (%2)")
+    dialog.setWindowTitle(QString(T("Opciones de %1 (%2)"))
                               .arg(QString::fromStdString(session_.core_name()), QString::fromStdString(session_.console())));
     auto* outer = new QVBoxLayout(&dialog);
-    auto* note = new QLabel("Algunas opciones solo se aplican al volver a abrir el juego.", &dialog);
+    auto* note = new QLabel(T("Algunas opciones solo se aplican al volver a abrir el juego."), &dialog);
     note->setWordWrap(true);
     outer->addWidget(note);
     auto* scroll = new QScrollArea(&dialog);
@@ -1123,12 +1125,12 @@ void MainWindow::open_core_options() {
         form->addRow(QString::fromStdString(info.description), box);
         boxes[key] = box;
     }
-    if (boxes.empty()) form->addRow(new QLabel("Este núcleo no tiene opciones.", inner));
+    if (boxes.empty()) form->addRow(new QLabel(T("Este núcleo no tiene opciones."), inner));
     scroll->setWidget(inner);
     outer->addWidget(scroll, 1);
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-    buttons->button(QDialogButtonBox::Ok)->setText("Aceptar");
-    buttons->button(QDialogButtonBox::Cancel)->setText("Cancelar");
+    buttons->button(QDialogButtonBox::Ok)->setText(T("Aceptar"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(T("Cancelar"));
     connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     outer->addWidget(buttons);
@@ -1148,32 +1150,32 @@ void MainWindow::show_controls_help() {
     QString buttons;
     for (int i = 0; i < CtlCount; ++i)
         buttons += QString("<tr><td>%1</td><td>%2</td><td>%3</td></tr>")
-                       .arg(QString::fromUtf8(kControlInfo[i].name), key_name(config_.keys[i]).toHtmlEscaped(),
+                       .arg(T(kControlInfo[i].name), key_name(config_.keys[i]).toHtmlEscaped(),
                             pad_code_name(config_.pad[i]));
     QString hotkeys;
     for (int i = 0; i < HkCount; ++i)
-        hotkeys += QString("%1: %2<br>").arg(QString::fromUtf8(kHotkeyInfo[i].name), hotkey_name(config_.hotkeys[i]));
-    QMessageBox::information(this, "Teclas y controles",
-        "<b>Botones</b> (se cambian en Config → Controles)"
+        hotkeys += QString(T("%1: %2<br>")).arg(T(kHotkeyInfo[i].name), hotkey_name(config_.hotkeys[i]));
+    QMessageBox::information(this, T("Teclas y controles"),
+        T("<b>Botones</b> (se cambian en Config → Controles)"
         "<table cellspacing='0' cellpadding='2'><tr><th align='left'>Consola</th><th align='left'>Teclado</th>"
-        "<th align='left'>Mando</th></tr>" + buttons + "</table>Ratón: clic izquierdo = pantalla táctil · clic derecho y arrastrar = inclinar la consola (giroscopio)<br>Mando: stick derecho = cursor táctil, pulsarlo (R3) = tocar · sensores del mando = giroscopio<br><br>"
-        "<b>Atajos del mando</b><br>" + hotkeys + "<br>"
+        "<th align='left'>Mando</th></tr>") + buttons + T("</table>Ratón: clic izquierdo = pantalla táctil · clic derecho y arrastrar = inclinar la consola (giroscopio)<br>Mando: stick derecho = cursor táctil, pulsarlo (R3) = tocar · sensores del mando = giroscopio<br><br>"
+        "<b>Atajos del mando</b><br>") + hotkeys + T("<br>"
         "<b>Atajos del teclado</b><br>"
         "F5 / F9: guardar / cargar estado · F6 / F7: ranura anterior / siguiente<br>"
         "Ctrl+T: trucos · Ctrl+P: pausa · F1: reiniciar · Tab (mantener): avance rápido · R (mantener): rebobinar · M (mantener): soplar al micrófono · F10: modo sofá<br>F12: captura de pantalla · Mayús+F12: grabar vídeo (carpeta «capturas»)<br>"
         "F11: pantalla completa · Ctrl+1…4: tamaño · Ctrl+I: intercambiar pantallas · Ctrl+D: pantalla inferior en otra ventana · F8: siguiente filtro<br>"
-        "Esc: salir de pantalla completa o volver a la biblioteca");
+        "Esc: salir de pantalla completa o volver a la biblioteca"));
 }
 void MainWindow::show_about() {
-    QMessageBox::about(this, "Acerca de",
-        "<b>MaxDs+ " MAXDS_VERSION "</b> &mdash; emulador de DS y 3DS<br>"
-        "<a href='https://github.com/" MAXDS_REPO "'>github.com/" MAXDS_REPO "</a><br><br>"
-        "Programa que reúne dos emuladores libres:<br>"
+    QMessageBox::about(this, T("Acerca de"),
+        QString("<b>MaxDs+ " MAXDS_VERSION "</b> &mdash; ") + T("emulador de DS y 3DS") + "<br>"
+        "<a href='https://github.com/" MAXDS_REPO "'>github.com/" MAXDS_REPO "</a><br><br>" +
+        T("Programa que reúne dos emuladores libres:") + "<br>"
         "· <b>melonDS</b> (Nintendo DS) — GPLv3<br>"
-        "· <b>Azahar</b> (Nintendo 3DS) — GPLv3<br><br>"
-        "Interfaz hecha con Qt " QT_VERSION_STR " (LGPLv3) y SDL2 (zlib).<br>"
-        "Este programa se distribuye bajo la licencia GPLv3.<br><br>"
-        "No incluye juegos, BIOS ni claves: usa los tuyos.");
+        "· <b>Azahar</b> (Nintendo 3DS) — GPLv3<br><br>" +
+        T("Interfaz hecha con Qt %1 (LGPLv3) y SDL2 (zlib).").arg(QT_VERSION_STR) + "<br>" +
+        T("Este programa se distribuye bajo la licencia GPLv3.") + "<br><br>" +
+        T("No incluye juegos, BIOS ni claves: usa los tuyos."));
 }
 
 // ==================================================================== Estado de los menús
@@ -1243,7 +1245,7 @@ void MainWindow::refresh_message() {
     if (!render_ || !render_->make_current()) return;
     if (menu_open_ && session_.active()) { draw_couch_menu(); return; }
     session_.video.set_overlay_centered(false);
-    QString text = !message_.isEmpty() ? message_ : (paused_ ? QString("En pausa  ·  Ctrl+P para seguir") : QString());
+    QString text = !message_.isEmpty() ? message_ : (paused_ ? QString(T("En pausa  ·  Ctrl+P para seguir")) : QString());
     if (text.isEmpty() || !session_.active()) {
         session_.video.clear_overlay();
     } else {
@@ -1373,10 +1375,10 @@ void MainWindow::open_config(ConfigDialog::Page page) {
         bool ds_changed = config_.ds_bios != old.ds_bios || config_.ds_language != old.ds_language ||
                           config_.ds_dsi != old.ds_dsi;
         bool dirs_changed = config_.saves_dir != old.saves_dir || config_.system_dir != old.system_dir;
-        if (session_.active() && (dirs_changed || (ds_changed && session_.console() == "DS")))
-            show_message("Algunos cambios se aplicarán al volver a abrir el juego", 4000);
+        if (session_.active() && (dirs_changed || (ds_changed && session_.console() == T("DS"))))
+            show_message(T("Algunos cambios se aplicarán al volver a abrir el juego"), 4000);
         else if (session_.active())
-            show_message("Configuración guardada");
+            show_message(T("Configuración guardada"));
     }
     session_.input.release_all();
     if (session_.active() && (was_running || paused_)) {

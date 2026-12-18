@@ -29,6 +29,7 @@
 #include <windows.h>
 #endif
 
+#include "tr.h"
 #include "crash_handler.h"
 #include "main_window.h"
 
@@ -65,6 +66,7 @@ bool parse_args(const QStringList& args, LaunchOptions& opt) {
         else if (a == "--probar-actualizacion")   opt.test_update = true;
         else if (a == "--version-prueba" && has_next) opt.fake_version = args[++i];
         else if (a == "--menu-juego")             opt.test_menu = true;
+        else if (a == "--idioma" && has_next)     ++i; // ya leído al arrancar
         else if (a == "--cia" && has_next)        opt.test_cia = args[++i];
         else if (a == "--amiibo" && has_next)     opt.test_amiibo = args[++i];
         else if (a == "-h" || a == "--help")      return false;
@@ -138,9 +140,20 @@ int main(int argc, char** argv) {
         dark.setColor(QPalette::Disabled, role, QColor(100, 104, 120));
     app.setPalette(dark);
 
-    // Textos de Qt (botones de los diálogos) en el idioma del sistema.
+    // Idioma: el elegido en Config -> Idioma; la primera vez, español si Windows está en español
+    // y si no inglés (si está su archivo en la carpeta "idiomas").
+    {
+        const QString dir = QCoreApplication::applicationDirPath();
+        QSettings ini(dir + "/MaxDs.ini", QSettings::IniFormat);
+        QString code = ini.value("idioma").toString();
+        if (code.isEmpty()) code = QLocale::system().language() == QLocale::Spanish ? "es" : "en";
+        int forced = app.arguments().indexOf("--idioma"); // pruebas: sin guardarlo
+        if (forced > 0 && forced + 1 < app.arguments().size()) code = app.arguments()[forced + 1];
+        if (!I18n::load((dir + "/idiomas").toStdString(), code.toStdString())) I18n::load("", "es");
+    }
+    // Textos de Qt (botones de los diálogos) en el mismo idioma.
     QTranslator qt_translator;
-    if (qt_translator.load(QLocale::system(), "qtbase", "_", QCoreApplication::applicationDirPath() + "/translations"))
+    if (qt_translator.load("qtbase_" + QString::fromStdString(I18n::current()), QCoreApplication::applicationDirPath() + "/translations"))
         app.installTranslator(&qt_translator);
 
     LaunchOptions options;
@@ -165,7 +178,7 @@ int main(int argc, char** argv) {
         QString error;
         if (!window.init(error)) {
             std::fprintf(stderr, "Error: %s\n", error.toUtf8().constData());
-            QMessageBox::critical(&window, "MaxDs+", "No se pudo iniciar el dibujo con OpenGL:\n" + error);
+            QMessageBox::critical(&window, QString("MaxDs+"), T("No se pudo iniciar el dibujo con OpenGL:\n") + error);
             result = 1;
         } else {
             result = app.exec();

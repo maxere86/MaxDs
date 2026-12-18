@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 # La versión de MaxDs+: súbela antes de publicar (scripts/publicar.ps1 lo comprueba).
-project(Emulador VERSION 1.1.0 LANGUAGES C CXX)
+project(Emulador VERSION 1.2.0 LANGUAGES C CXX)
 configure_file(cmake/maxds_version.h.in "${CMAKE_BINARY_DIR}/generated/maxds_version.h" @ONLY)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -69,6 +69,7 @@ add_executable(emulador WIN32
     app/emu_session.cpp
     app/vulkan_bridge.cpp
     app/microphone.cpp
+    app/i18n.cpp
     app/motion.cpp
     app/core_loader.cpp
     app/video.cpp
@@ -102,6 +103,7 @@ if (WIN32)
                 --no-opengl-sw --no-translations
                 --skip-plugin-types generic,networkinformation,iconengines
                 "$<TARGET_FILE:emulador>"
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/idiomas" "${OUT_DIR}/idiomas"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${OUT_DIR}/translations"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_qt_bin}/../translations/qtbase_es.qm" "${OUT_DIR}/translations/"
         COMMENT "Copiando las DLL de Qt y la traducción al español de sus diálogos")

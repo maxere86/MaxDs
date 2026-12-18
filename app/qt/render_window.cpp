@@ -1,3 +1,4 @@
+#include "tr.h"
 #include "render_window.h"
 
 #include <QImage>
@@ -52,7 +53,7 @@ bool RenderWindow::init_gl(QString& error) {
         delete ctx;
     }
     if (!context_) {
-        error = "no se pudo crear un contexto OpenGL 3.3 o superior";
+        error = T("no se pudo crear un contexto OpenGL 3.3 o superior");
         return false;
     }
     EmuSession& s = owner_->session();
@@ -129,7 +130,7 @@ void RenderWindow::focusOutEvent(QFocusEvent*) {
 BottomScreenWindow::BottomScreenWindow(MainWindow* owner, RenderWindow* main) : owner_(owner), main_(main) {
     setSurfaceType(QWindow::OpenGLSurface);
     setFormat(main->context() ? main->context()->format() : main->format());
-    setTitle("Pantalla inferior - MaxDs+");
+    setTitle(T("Pantalla inferior - MaxDs+"));
 }
 
 BottomScreenWindow::~BottomScreenWindow() {

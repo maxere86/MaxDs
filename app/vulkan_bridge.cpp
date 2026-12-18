@@ -2,6 +2,7 @@
 #define NOMINMAX
 #include <windows.h>
 #define VK_USE_PLATFORM_WIN32_KHR
+#include "i18n.h"
 #include "vulkan_bridge.h"
 
 #include <algorithm>
@@ -89,7 +90,7 @@ bool VulkanBridge::load_gl(ProcLoader loader, std::string& error) {
     GL(ImportMemoryWin32HandleEXT) GL(TexStorageMem2DEXT) GL(GetUnsignedBytei_vEXT)
 #undef GL
     if (!f.CreateMemoryObjectsEXT || !f.ImportMemoryWin32HandleEXT || !f.TexStorageMem2DEXT || !f.GenTextures) {
-        error = "el controlador de OpenGL no puede compartir imágenes con Vulkan (falta GL_EXT_memory_object_win32)";
+        error = I18n::tr("el controlador de OpenGL no puede compartir imágenes con Vulkan (falta GL_EXT_memory_object_win32)");
         return false;
     }
     GLint count = 0;
@@ -109,7 +110,7 @@ bool VulkanBridge::pick_gpu(std::string& error) {
     f.EnumeratePhysicalDevices(instance_, &n, nullptr);
     std::vector<VkPhysicalDevice> gpus(n);
     if (n) f.EnumeratePhysicalDevices(instance_, &n, gpus.data());
-    if (gpus.empty()) { error = "no hay ninguna GPU con Vulkan"; return false; }
+    if (gpus.empty()) { error = I18n::tr("no hay ninguna GPU con Vulkan"); return false; }
     VkPhysicalDevice fallback = gpus[0];
     for (VkPhysicalDevice g : gpus) {
         VkPhysicalDeviceIDProperties id{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES};
@@ -136,7 +137,7 @@ bool VulkanBridge::init(const retro_hw_render_context_negotiation_interface_vulk
     if (!load_gl(gl_loader, error)) return false;
 
     library_ = LoadLibraryW(L"vulkan-1.dll");
-    if (!library_) { error = "Vulkan no está instalado (falta vulkan-1.dll; actualiza el controlador de la tarjeta)"; return false; }
+    if (!library_) { error = I18n::tr("Vulkan no está instalado (falta vulkan-1.dll; actualiza el controlador de la tarjeta)"); return false; }
     get_instance_proc_ = reinterpret_cast<PFN_vkGetInstanceProcAddr>(
         GetProcAddress(static_cast<HMODULE>(library_), "vkGetInstanceProcAddr"));
     if (!get_instance_proc_) { error = "vulkan-1.dll no es válida"; shutdown(); return false; }
@@ -146,7 +147,7 @@ bool VulkanBridge::init(const retro_hw_render_context_negotiation_interface_vulk
 #undef VKG
     uint32_t loader_version = VK_API_VERSION_1_0;
     if (f.EnumerateInstanceVersion) f.EnumerateInstanceVersion(&loader_version);
-    if (loader_version < VK_API_VERSION_1_1) { error = "el controlador solo tiene Vulkan 1.0"; shutdown(); return false; }
+    if (loader_version < VK_API_VERSION_1_1) { error = I18n::tr("el controlador solo tiene Vulkan 1.0"); shutdown(); return false; }
 
     // ---- Instancia (con los datos que da el núcleo)
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
@@ -169,7 +170,7 @@ bool VulkanBridge::init(const retro_hw_render_context_negotiation_interface_vulk
     retro_vulkan_context ctx{};
     if (!neg->create_device(&ctx, instance_, gpu_, VK_NULL_HANDLE, get_instance_proc_, required, 2, nullptr, 0,
                             nullptr) || !ctx.device) {
-        error = "el núcleo no pudo crear el dispositivo Vulkan";
+        error = I18n::tr("el núcleo no pudo crear el dispositivo Vulkan");
         shutdown();
         return false;
     }
@@ -282,7 +283,7 @@ bool VulkanBridge::create_shared(Shared& s, unsigned w, unsigned h, std::string&
     uint32_t type = UINT32_MAX;
     for (uint32_t i = 0; i < mp.memoryTypeCount; ++i)
         if ((req.memoryTypeBits & (1u << i)) && (mp.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) { type = i; break; }
-    if (type == UINT32_MAX) { error = "no hay memoria de vídeo compatible"; destroy_shared(s); return false; }
+    if (type == UINT32_MAX) { error = I18n::tr("no hay memoria de vídeo compatible"); destroy_shared(s); return false; }
 
     VkMemoryDedicatedAllocateInfo dedicated{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO};
     dedicated.image = s.image;

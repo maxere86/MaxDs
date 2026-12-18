@@ -1,4 +1,5 @@
 #include "recorder.h"
+#include "i18n.h"
 
 #include <cmath>
 #include <cstdio>
@@ -32,7 +33,7 @@ Recorder::~Recorder() { stop(); }
 bool Recorder::start(const std::string& path_utf8, int width, int height, double fps, double audio_rate, std::string& error) {
     stop();
 #ifndef _WIN32
-    error = "solo disponible en Windows";
+    error = I18n::tr("solo disponible en Windows");
     return false;
 #else
     path_ = path_utf8;
@@ -125,7 +126,7 @@ void Recorder::worker() {
     };
     HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     HRESULT hr = MFStartup(MF_VERSION);
-    if (FAILED(hr)) { fail("no se pudo iniciar Media Foundation", hr); if (SUCCEEDED(co)) CoUninitialize(); return; }
+    if (FAILED(hr)) { fail(I18n::tr("no se pudo iniciar Media Foundation"), hr); if (SUCCEEDED(co)) CoUninitialize(); return; }
 
     IMFAttributes* attrs = nullptr;
     IMFSinkWriter* writer = nullptr;
@@ -160,7 +161,7 @@ void Recorder::worker() {
         MFSetAttributeRatio(v_in, MF_MT_FRAME_RATE, fps_num, fps_den);
         MFSetAttributeRatio(v_in, MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
         hr = writer->SetInputMediaType(v_stream, v_in, nullptr);
-        if (FAILED(hr)) { fail("el codificador de vídeo H.264 no acepta la imagen", hr); goto done; }
+        if (FAILED(hr)) { fail(I18n::tr("el codificador de vídeo H.264 no acepta la imagen"), hr); goto done; }
     }
     if (SUCCEEDED(hr)) {
         MFCreateMediaType(&a_out);
@@ -185,7 +186,7 @@ void Recorder::worker() {
     }
     if (SUCCEEDED(hr)) hr = writer->BeginWriting();
     if (FAILED(hr)) {
-        fail("no se pudo crear el vídeo", hr);
+        fail(I18n::tr("no se pudo crear el vídeo"), hr);
         goto done;
     }
     {

@@ -194,6 +194,7 @@ private:
     // Actualizaciones desde GitHub (main_window_update.cpp)
     QString running_version() const;
     void build_update_menu(QMenu* help);
+    void build_language_menu(QMenu* config);
     void startup_update_check();
     void check_for_updates(bool manual);
     void offer_update(const QString& tag, const QString& title, const QString& notes, const QString& url, qint64 size);

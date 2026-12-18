@@ -1,4 +1,5 @@
 // Capturas de pantalla (F12) y grabación de vídeo MP4 (Mayús+F12). Se guardan en la carpeta "capturas".
+#include "tr.h"
 #include "main_window.h"
 
 #include <QDateTime>
@@ -30,7 +31,7 @@ QString MainWindow::media_path(const QString& suffix) const {
     QDir dir(QDir(base_dir_).filePath("capturas"));
     dir.mkpath(".");
     QString stem = QFileInfo(current_game_).completeBaseName();
-    if (stem.isEmpty()) stem = "MaxDs";
+    if (stem.isEmpty()) stem = QString("MaxDs");
     QString name = stem + " " + QDateTime::currentDateTime().toString("yyyy-MM-dd HH-mm-ss");
     QString path = dir.filePath(name + suffix);
     for (int n = 2; QFileInfo::exists(path); ++n) path = dir.filePath(QString("%1 (%2)%3").arg(name).arg(n).arg(suffix));
@@ -43,14 +44,14 @@ void MainWindow::take_screenshot() {
     output_size(session_.video, w, h);
     std::vector<uint8_t> rgba;
     if (w <= 0 || !render_->render_game_image(w, h, rgba)) {
-        show_message("No se pudo hacer la captura");
+        show_message(T("No se pudo hacer la captura"));
         return;
     }
     QString path = media_path(".png");
     QImage img(rgba.data(), w, h, w * 4, QImage::Format_RGBA8888);
     bool ok = img.convertToFormat(QImage::Format_RGB32).save(path);
     std::printf("Captura de pantalla %s: %s\n", ok ? "guardada" : "FALLÓ", path.toUtf8().constData());
-    show_message(ok ? "Captura guardada en la carpeta «capturas»" : "No se pudo guardar la captura");
+    show_message(ok ? T("Captura guardada en la carpeta «capturas»") : T("No se pudo guardar la captura"));
 }
 
 void MainWindow::toggle_recording() {
@@ -61,22 +62,22 @@ void MainWindow::toggle_recording() {
     if (!session_.active()) return;
     int w = 0, h = 0;
     output_size(session_.video, w, h);
-    if (w <= 0) { show_message("Espera a que el juego muestre algo para grabar"); return; }
+    if (w <= 0) { show_message(T("Espera a que el juego muestre algo para grabar")); return; }
     recording_path_ = media_path(".mp4");
     std::string error;
     if (!session_.recorder.start(recording_path_.toStdString(), w, h, session_.fps(), session_.sample_rate(), error)) {
-        show_message(QString("No se pudo grabar: %1").arg(QString::fromStdString(error)));
+        show_message(QString(T("No se pudo grabar: %1")).arg(QString::fromStdString(error)));
         return;
     }
     std::printf("Grabando vídeo %dx%d: %s\n", w, h, recording_path_.toUtf8().constData());
-    show_message("● Grabando (Mayús+F12 para parar)");
+    show_message(T("● Grabando (Mayús+F12 para parar)"));
     sync_media_menu();
 }
 
 void MainWindow::stop_recording() {
     if (!session_.recorder.active()) return;
     session_.recorder.stop();
-    show_message("Vídeo guardado en la carpeta «capturas»");
+    show_message(T("Vídeo guardado en la carpeta «capturas»"));
     sync_media_menu();
 }
 
@@ -92,17 +93,17 @@ void MainWindow::sync_media_menu() {
     if (act_screenshot_) act_screenshot_->setEnabled(on);
     if (act_record_) {
         act_record_->setEnabled(on || session_.recorder.active());
-        act_record_->setText(session_.recorder.active() ? "&Parar la grabación" : "&Grabar vídeo");
+        act_record_->setText(session_.recorder.active() ? T("&Parar la grabación") : T("&Grabar vídeo"));
     }
 }
 
 void MainWindow::build_media_menu(QMenu* menu) {
     menu->addSeparator();
-    act_screenshot_ = menu->addAction("Captura de &pantalla", this, [this] { take_screenshot(); });
+    act_screenshot_ = menu->addAction(T("Captura de &pantalla"), this, [this] { take_screenshot(); });
     act_screenshot_->setShortcut(QKeySequence("F12"));
-    act_record_ = menu->addAction("&Grabar vídeo", this, [this] { toggle_recording(); });
+    act_record_ = menu->addAction(T("&Grabar vídeo"), this, [this] { toggle_recording(); });
     act_record_->setShortcut(QKeySequence("Shift+F12"));
-    menu->addAction("Abrir la carpeta de &capturas", this, [this] {
+    menu->addAction(T("Abrir la carpeta de &capturas"), this, [this] {
         QDir dir(QDir(base_dir_).filePath("capturas"));
         dir.mkpath(".");
         QDesktopServices::openUrl(QUrl::fromLocalFile(dir.absolutePath()));

@@ -1,0 +1,64 @@
+<p align="center"><img src="res/MaxDs.png" width="128" alt="MaxDs+ logo"></p>
+
+<h1 align="center">MaxDs+</h1>
+
+<p align="center">One program to play <b>Nintendo DS</b> and <b>Nintendo 3DS</b> games on Windows.<br>
+It uses <a href="https://melonds.kuribo64.net/">melonDS</a> for DS and <a href="https://azahar-emu.org/">Azahar</a> for 3DS.</p>
+
+<p align="center"><a href="README.md">Español</a> · <b>English</b></p>
+
+---
+
+MaxDs+ is its own interface (Qt) that loads each emulator as a
+[libretro](https://www.libretro.com/) core. Open your library, pick a game and MaxDs+ uses the
+right engine.
+
+**MaxDs+ doesn't include games, BIOS, firmware or keys**, and doesn't download them. Only use
+copies of your own games and consoles.
+
+## Features
+
+- **Library** with covers, DS / 3DS / ★ Favorites tabs, search (Ctrl+F) and play time.
+- **Save states** in 10 slots, **rewind** (optional) and fast forward.
+- **Controller** (XInput / SDL) with configurable buttons:
+  - the right stick moves a cursor over the touch screen;
+  - **couch mode** (F10) to do everything with the controller.
+- **Screens**: several layouts, swapping, a separate window for the bottom screen and filters (LCD, TV…).
+- **3DS**:
+  - OpenGL or Vulkan, upscaled resolution and stereoscopic 3D (anaglyph, side by side…);
+  - HD textures, installing updates and DLC (.cia) and amiibo;
+  - gyroscope: with the controller's sensors or with right click and drag.
+- **DS**:
+  - DSi mode, GBA slot (Pokémon, etc.) and microphone (real, or hold M to blow).
+- **Cheats**: Action Replay (DS) and Gateway (3DS).
+- **Per-game settings** and automatic **backups** of your save files.
+- **Screenshots** (F12) and **MP4 video with sound** (Shift+F12).
+- **Languages**: Spanish and English (Settings → Language).
+- **Updates itself**: when it opens it tells you about a new version and installs it without touching your saves.
+
+## Download
+
+[Releases](../../releases) has a ready-to-use ZIP: unzip it and open `MaxDs.exe`.
+It is portable: saves and settings are kept in the same folder.
+
+Requirements: 64-bit Windows 10/11 and a graphics card with OpenGL 4.3 or Vulkan.
+
+## Building and translating
+
+The build steps are in the [Spanish README](README.md#compilar).
+
+To add a language, copy `idiomas/en.txt` to a new file (for example `idiomas/fr.txt`), change
+the `# nombre:` line and translate the text after the tab on each line. Run
+`py scripts/extraer_textos.py` after changing the program to add the new texts.
+
+## License
+
+MaxDs+ is free software under the **GNU GPL version 3** (see [LICENSE](LICENSE)).
+
+It includes or uses:
+- [melonDS](https://github.com/melonDS-emu/melonDS): GPLv3;
+- [Azahar](https://github.com/azahar-emu/azahar), based on Citra: GPLv3;
+- [SDL2](https://www.libsdl.org/): zlib;
+- [Qt 6](https://www.qt.io/): LGPLv3, dynamically linked.
+
+Thanks to the melonDS, Azahar and Citra teams: this project wouldn't exist without their work.

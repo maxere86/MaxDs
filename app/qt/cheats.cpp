@@ -1,3 +1,4 @@
+#include "tr.h"
 #include "cheats.h"
 
 #include <QDialogButtonBox>
@@ -25,14 +26,14 @@ bool normalize_cheat_code(const QString& text, QString& out, QString& error) {
     static const QRegularExpression sep("[\\s+,;]+");
     static const QRegularExpression hex8("^[0-9A-Fa-f]{8}$");
     QStringList words = text.split(sep, Qt::SkipEmptyParts);
-    if (words.isEmpty()) { error = "El código está vacío."; return false; }
+    if (words.isEmpty()) { error = T("El código está vacío."); return false; }
     for (const QString& w : words) {
         if (!hex8.match(w).hasMatch()) {
-            error = QString("«%1» no es válido: cada parte debe tener 8 cifras hexadecimales (0-9, A-F).").arg(w);
+            error = QString(T("«%1» no es válido: cada parte debe tener 8 cifras hexadecimales (0-9, A-F).")).arg(w);
             return false;
         }
     }
-    if (words.size() % 2 != 0) { error = "Falta la segunda mitad de la última línea (van de dos en dos)."; return false; }
+    if (words.size() % 2 != 0) { error = T("Falta la segunda mitad de la última línea (van de dos en dos)."); return false; }
     QStringList lines;
     for (int i = 0; i < words.size(); i += 2) lines << words[i].toUpper() + ' ' + words[i + 1].toUpper();
     out = lines.join('\n');
@@ -48,7 +49,7 @@ QList<CheatEntry> read_cheat_file(const QString& path) {
     QTextStream in(&f);
     CheatEntry* cur = nullptr;
     auto start = [&](const QString& name, bool enabled) {
-        result.append({name.trimmed().isEmpty() ? QString("Truco %1").arg(result.size() + 1) : name.trimmed(), enabled, {}});
+        result.append({name.trimmed().isEmpty() ? QString(T("Truco %1")).arg(result.size() + 1) : name.trimmed(), enabled, {}});
         cur = &result.last();
     };
     while (!in.atEnd()) {
@@ -94,15 +95,15 @@ bool write_cheat_file(const QString& path, const QList<CheatEntry>& cheats) {
 CheatsDialog::CheatsDialog(const QList<CheatEntry>& cheats, const QString& console, const QString& game,
                            QWidget* parent)
     : QDialog(parent), cheats_(cheats) {
-    setWindowTitle("Trucos - " + game);
+    setWindowTitle(T("Trucos - ") + game);
     resize(760, 460);
 
     list_ = new QListWidget;
     list_->setMinimumWidth(240);
-    auto* add = new QPushButton("Nuevo");
-    remove_ = new QPushButton("Borrar");
-    auto* import = new QPushButton("Importar…");
-    import->setToolTip("Leer trucos de un archivo de melonDS (.mch) o de Azahar/Citra (.txt)");
+    auto* add = new QPushButton(T("Nuevo"));
+    remove_ = new QPushButton(T("Borrar"));
+    auto* import = new QPushButton(T("Importar…"));
+    import->setToolTip(T("Leer trucos de un archivo de melonDS (.mch) o de Azahar/Citra (.txt)"));
     auto* left_buttons = new QHBoxLayout;
     left_buttons->addWidget(add);
     left_buttons->addWidget(remove_);
@@ -115,13 +116,13 @@ CheatsDialog::CheatsDialog(const QList<CheatEntry>& cheats, const QString& conso
     left_w->setLayout(left);
 
     name_ = new QLineEdit;
-    name_->setPlaceholderText("Nombre del truco");
+    name_->setPlaceholderText(T("Nombre del truco"));
     code_ = new QPlainTextEdit;
     code_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-    code_->setPlaceholderText("XXXXXXXX YYYYYYYY\nXXXXXXXX YYYYYYYY\n…");
+    code_->setPlaceholderText(T("XXXXXXXX YYYYYYYY\nXXXXXXXX YYYYYYYY\n…"));
     auto* hint = new QLabel(console == "3DS"
-        ? "Códigos <b>Gateway</b> para 3DS. Pega cada línea como «XXXXXXXX YYYYYYYY»."
-        : "Códigos <b>Action Replay</b> para DS. Pega cada línea como «XXXXXXXX YYYYYYYY».");
+        ? T("Códigos <b>Gateway</b> para 3DS. Pega cada línea como «XXXXXXXX YYYYYYYY».")
+        : T("Códigos <b>Action Replay</b> para DS. Pega cada línea como «XXXXXXXX YYYYYYYY»."));
     hint->setWordWrap(true);
     status_ = new QLabel;
     status_->setStyleSheet("color: #ff8080;");
@@ -140,12 +141,12 @@ CheatsDialog::CheatsDialog(const QList<CheatEntry>& cheats, const QString& conso
     split->addWidget(right_w);
     split->setStretchFactor(1, 1);
 
-    auto* note = new QLabel("Marca la casilla para activar un truco. Algunos trucos pueden colgar el juego "
-                            "o estropear la partida: guarda un estado antes de probarlos.");
+    auto* note = new QLabel(T("Marca la casilla para activar un truco. Algunos trucos pueden colgar el juego "
+                            "o estropear la partida: guarda un estado antes de probarlos."));
     note->setWordWrap(true);
     note->setStyleSheet("color: palette(placeholder-text);");
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    buttons->button(QDialogButtonBox::Ok)->setText("Guardar");
+    buttons->button(QDialogButtonBox::Ok)->setText(T("Guardar"));
 
     auto* layout = new QVBoxLayout(this);
     layout->addWidget(split, 1);
@@ -172,7 +173,7 @@ CheatsDialog::CheatsDialog(const QList<CheatEntry>& cheats, const QString& conso
         if (current_ >= 0 && current_ < cheats_.size()) {
             cheats_[current_].name = text;
             loading_ = true;
-            list_->item(current_)->setText(text.isEmpty() ? "(sin nombre)" : text);
+            list_->item(current_)->setText(text.isEmpty() ? T("(sin nombre)") : text);
             loading_ = false;
         }
     });
@@ -185,7 +186,7 @@ void CheatsDialog::rebuild_list(int select) {
     loading_ = true;
     list_->clear();
     for (const CheatEntry& c : cheats_) {
-        auto* item = new QListWidgetItem(c.name.isEmpty() ? "(sin nombre)" : c.name, list_);
+        auto* item = new QListWidgetItem(c.name.isEmpty() ? T("(sin nombre)") : c.name, list_);
         item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
         item->setCheckState(c.enabled ? Qt::Checked : Qt::Unchecked);
     }
@@ -215,7 +216,7 @@ void CheatsDialog::store_current() {
 
 void CheatsDialog::add_cheat() {
     store_current();
-    cheats_.append({QString("Truco %1").arg(cheats_.size() + 1), true, {}});
+    cheats_.append({QString(T("Truco %1")).arg(cheats_.size() + 1), true, {}});
     rebuild_list(int(cheats_.size()) - 1);
     name_->setFocus();
     name_->selectAll();
@@ -228,12 +229,12 @@ void CheatsDialog::remove_cheat() {
 }
 
 void CheatsDialog::import_file() {
-    QString path = QFileDialog::getOpenFileName(this, "Importar trucos", {},
-                                                "Trucos (*.mch *.txt);;Todos los archivos (*)");
+    QString path = QFileDialog::getOpenFileName(this, T("Importar trucos"), {},
+                                                T("Trucos (*.mch *.txt);;Todos los archivos (*)"));
     if (path.isEmpty()) return;
     QList<CheatEntry> imported = read_cheat_file(path);
     if (imported.isEmpty()) {
-        QMessageBox::information(this, "Importar trucos", "No se encontró ningún truco en ese archivo.");
+        QMessageBox::information(this, T("Importar trucos"), T("No se encontró ningún truco en ese archivo."));
         return;
     }
     store_current();
@@ -243,14 +244,14 @@ void CheatsDialog::import_file() {
     cheats_.append(imported);
     rebuild_list(first);
     status_->setStyleSheet("color: palette(text);");
-    status_->setText(QString("Se importaron %1 trucos. Marca los que quieras usar.").arg(imported.size()));
+    status_->setText(QString(T("Se importaron %1 trucos. Marca los que quieras usar.")).arg(imported.size()));
 }
 
 void CheatsDialog::accept() {
     store_current();
     for (int i = 0; i < cheats_.size(); ++i) {
         CheatEntry& c = cheats_[i];
-        if (c.code.isEmpty() && (c.name.isEmpty() || c.name.startsWith("Truco "))) { // nuevo y sin rellenar
+        if (c.code.isEmpty() && (c.name.isEmpty() || c.name.startsWith(T("Truco %1").section(QChar(0x25), 0, 0)))) { // nuevo y sin rellenar
             cheats_.removeAt(i--);
             continue;
         }
@@ -258,12 +259,12 @@ void CheatsDialog::accept() {
         if (!normalize_cheat_code(c.code, out, error)) {
             rebuild_list(i);
             status_->setStyleSheet("color: #ff8080;");
-            status_->setText("Este truco tiene un error: " + error);
+            status_->setText(T("Este truco tiene un error: ") + error);
             code_->setFocus();
             return;
         }
         c.code = out;
-        if (c.name.isEmpty()) c.name = QString("Truco %1").arg(i + 1);
+        if (c.name.isEmpty()) c.name = QString(T("Truco %1")).arg(i + 1);
     }
     QDialog::accept();
 }

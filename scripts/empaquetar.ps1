@@ -36,7 +36,7 @@ foreach ($viejo in 'emulador.exe', 'emulador.pdb') {
 # ---- Programa
 $programa = @(
     'MaxDs.exe', 'MaxDs.pdb', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'Qt6Network.dll', 'icuuc.dll',
-    'platforms', 'styles', 'imageformats', 'translations', 'tls'
+    'platforms', 'styles', 'imageformats', 'translations', 'tls', 'idiomas'
 )
 if ($Publico) { $programa = $programa | Where-Object { $_ -notlike '*.pdb' } }
 foreach ($p in $programa) {
@@ -88,6 +88,7 @@ Carpetas
   respaldos\       copias de seguridad de tus partidas (Archivo -> Partida guardada)
   capturas\        capturas de pantalla (F12) y vídeos (Mayús+F12)
   version_anterior\ la versión de antes de la última actualización (se puede borrar)
+  idiomas\          traducciones de la interfaz (Config -> Idioma / Language)
   saves\GBA\       partidas de los juegos de GBA puestos en la ranura GBA
   system\melonDS\  opcional: tus BIOS de DS (bios9.bin, bios7.bin, firmware.bin)
                    y, para el modo DSi, bios9i.bin, bios7i.bin, dsi_firmware.bin, dsi_nand.bin
@@ -102,6 +103,7 @@ Giroscopio (3DS): los sensores del mando (DualShock 4, DualSense, Switch Pro) o 
 Favoritos: clic derecho en un juego (o Y con el mando) y pestaña "Favoritos".
 F12: captura de pantalla. Mayús+F12: empezar o parar un vídeo MP4 con sonido. Se guardan en la carpeta capturas.
 Ranura GBA (DS), actualizaciones y DLC .cia (3DS), amiibo (3DS): en el menú Sistema.
+Idioma: Config -> Idioma / Language (español o inglés).
 3D estereoscópico y texturas HD (3DS): en el menú Ver.
 Ajustes propios de un juego: Sistema -> Ajustes propios para este juego.
 Cada partida se copia sola en respaldos\ una vez al día, al abrir el juego (se guardan las 10 últimas).

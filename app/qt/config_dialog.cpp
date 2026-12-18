@@ -1,3 +1,4 @@
+#include "tr.h"
 #include "config_dialog.h"
 
 #include <QCheckBox>
@@ -54,7 +55,7 @@ constexpr int kCaptureTimeoutMs = 6000;
 
 void KeyCaptureButton::start_capture() {
     capturing_ = true;
-    setText("Pulsa una tecla…");
+    setText(T("Pulsa una tecla…"));
     setFocus();
     grabKeyboard();
 }
@@ -96,14 +97,14 @@ void KeyCaptureButton::focusOutEvent(QFocusEvent* e) {
 
 ConfigDialog::ConfigDialog(const AppConfig& config, Input& input, const QString& base_dir, QWidget* parent)
     : QDialog(parent), cfg_(config), input_(input), base_dir_(base_dir) {
-    setWindowTitle("Configuración");
+    setWindowTitle(T("Configuración"));
     auto* layout = new QVBoxLayout(this);
     tabs_ = new QTabWidget(this);
-    tabs_->addTab(build_controls_page(), "Controles");
-    tabs_->addTab(build_hotkeys_page(), "Atajos del mando");
-    tabs_->addTab(build_audio_page(), "Audio");
-    tabs_->addTab(build_folders_page(), "Carpetas");
-    tabs_->addTab(build_ds_page(), "DS");
+    tabs_->addTab(build_controls_page(), T("Controles"));
+    tabs_->addTab(build_hotkeys_page(), T("Atajos del mando"));
+    tabs_->addTab(build_audio_page(), T("Audio"));
+    tabs_->addTab(build_folders_page(), T("Carpetas"));
+    tabs_->addTab(build_ds_page(), T("DS"));
     layout->addWidget(tabs_, 1);
 
     status_ = new QLabel(this);
@@ -111,8 +112,8 @@ ConfigDialog::ConfigDialog(const AppConfig& config, Input& input, const QString&
     layout->addWidget(status_);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    buttons->button(QDialogButtonBox::Ok)->setText("Guardar");
-    buttons->button(QDialogButtonBox::Cancel)->setText("Cancelar");
+    buttons->button(QDialogButtonBox::Ok)->setText(T("Guardar"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(T("Cancelar"));
     // Que Enter no cierre la ventana mientras se asigna una tecla.
     buttons->button(QDialogButtonBox::Ok)->setAutoDefault(false);
     buttons->button(QDialogButtonBox::Ok)->setDefault(false);
@@ -133,8 +134,8 @@ ConfigDialog::ConfigDialog(const AppConfig& config, Input& input, const QString&
     // Mostrar qué mando hay conectado (y detectar si se conecta uno con la ventana abierta).
     auto update_pad = [this] {
         if (pad_target_ == Target::None) input_.poll_pad();
-        pad_label_->setText(input_.has_pad() ? QString("Mando conectado: <b>%1</b>").arg(QString::fromUtf8(input_.pad_name()).toHtmlEscaped())
-                                             : QString("No hay ningún mando conectado."));
+        pad_label_->setText(input_.has_pad() ? QString(T("Mando conectado: <b>%1</b>")).arg(QString::fromUtf8(input_.pad_name()).toHtmlEscaped())
+                                             : QString(T("No hay ningún mando conectado.")));
     };
     auto* hotplug = new QTimer(this);
     connect(hotplug, &QTimer::timeout, this, update_pad);
@@ -154,22 +155,22 @@ QWidget* ConfigDialog::build_controls_page() {
     auto* outer = new QVBoxLayout(page);
     pad_label_ = new QLabel(page);
     outer->addWidget(pad_label_);
-    outer->addWidget(note("Haz clic en una casilla y pulsa la tecla o el botón. Esc cancela; "
-                          "Supr deja la tecla sin asignar. Los cambios se aplican al guardar.", page));
+    outer->addWidget(note(T("Haz clic en una casilla y pulsa la tecla o el botón. Esc cancela; "
+                          "Supr deja la tecla sin asignar. Los cambios se aplican al guardar."), page));
 
     auto* scroll = new QScrollArea(page);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     auto* inner = new QWidget(scroll);
     auto* grid = new QGridLayout(inner);
-    auto* h0 = new QLabel("<b>Botón de la consola</b>", inner);
-    auto* h1 = new QLabel("<b>Teclado</b>", inner);
-    auto* h2 = new QLabel("<b>Mando</b>", inner);
+    auto* h0 = new QLabel(T("<b>Botón de la consola</b>"), inner);
+    auto* h1 = new QLabel("<b>" + T("Teclado") + "</b>", inner);
+    auto* h2 = new QLabel("<b>" + T("Mando") + "</b>", inner);
     grid->addWidget(h0, 0, 0);
     grid->addWidget(h1, 0, 1);
     grid->addWidget(h2, 0, 2);
     for (int i = 0; i < CtlCount; ++i) {
-        grid->addWidget(new QLabel(QString::fromUtf8(kControlInfo[i].name), inner), i + 1, 0);
+        grid->addWidget(new QLabel(T(kControlInfo[i].name), inner), i + 1, 0);
 
         auto* kb = new KeyCaptureButton(inner);
         kb->setMinimumWidth(170);
@@ -181,14 +182,14 @@ QWidget* ConfigDialog::build_controls_page() {
         });
         connect(kb, &KeyCaptureButton::key_captured, this, [this, i](int key) {
             if (key != 0 && reserved_key(key)) {
-                set_status(QString("La tecla %1 ya es un atajo del programa; elige otra.").arg(key_name(key)));
+                set_status(QString(T("La tecla %1 ya es un atajo del programa; elige otra.")).arg(key_name(key)));
             } else {
                 if (key != 0)
                     for (int j = 0; j < CtlCount; ++j)
                         if (j != i && cfg_.keys[j] == key) {
                             cfg_.keys[j] = 0;
-                            set_status(QString("%1 estaba en «%2»: ese botón queda sin tecla.")
-                                           .arg(key_name(key), QString::fromUtf8(kControlInfo[j].name)));
+                            set_status(QString(T("%1 estaba en «%2»: ese botón queda sin tecla."))
+                                           .arg(key_name(key), T(kControlInfo[j].name)));
                         }
                 cfg_.keys[i] = key;
             }
@@ -209,33 +210,33 @@ QWidget* ConfigDialog::build_controls_page() {
     outer->addWidget(scroll, 1);
 
     auto* row = new QHBoxLayout();
-    auto* reset_keys = new QPushButton("Teclado predeterminado", page);
-    auto* reset_pad = new QPushButton("Mando predeterminado", page);
+    auto* reset_keys = new QPushButton(T("Teclado predeterminado"), page);
+    auto* reset_pad = new QPushButton(T("Mando predeterminado"), page);
     connect(reset_keys, &QPushButton::clicked, this, [this] { cfg_.keys = AppConfig::default_keys(); refresh_buttons(); });
     connect(reset_pad, &QPushButton::clicked, this, [this] { cfg_.pad = default_pad_map(); refresh_buttons(); });
     row->addWidget(reset_keys);
     row->addWidget(reset_pad);
     row->addStretch(1);
     outer->addLayout(row);
-    outer->addWidget(note("El stick derecho del mando va siempre al C-Stick de la New 3DS. "
-                          "El ratón hace de pantalla táctil.", page));
+    outer->addWidget(note(T("El stick derecho del mando va siempre al C-Stick de la New 3DS. "
+                          "El ratón hace de pantalla táctil."), page));
     return page;
 }
 
 QWidget* ConfigDialog::build_hotkeys_page() {
     auto* page = new QWidget(this);
     auto* outer = new QVBoxLayout(page);
-    outer->addWidget(note("Atajos para usar el emulador solo con el mando. Pueden ser un botón o dos a la vez "
-                          "(por ejemplo View + RB). Haz clic, pulsa el botón o la combinación y suelta.", page));
+    outer->addWidget(note(T("Atajos para usar el emulador solo con el mando. Pueden ser un botón o dos a la vez "
+                          "(por ejemplo View + RB). Haz clic, pulsa el botón o la combinación y suelta."), page));
     auto* form = new QGridLayout();
     for (int i = 0; i < HkCount; ++i) {
-        form->addWidget(new QLabel(QString::fromUtf8(kHotkeyInfo[i].name), page), i, 0);
+        form->addWidget(new QLabel(T(kHotkeyInfo[i].name), page), i, 0);
         auto* b = new QPushButton(page);
         b->setMinimumWidth(220);
         connect(b, &QPushButton::clicked, this, [this, i] { start_pad_capture(Target::Hotkey, i); });
         hotkey_buttons_.push_back(b);
         form->addWidget(b, i, 1);
-        auto* clear = new QPushButton("Quitar", page);
+        auto* clear = new QPushButton(T("Quitar"), page);
         connect(clear, &QPushButton::clicked, this, [this, i] {
             stop_pad_capture();
             cfg_.hotkeys[i] = {PadCode::kNone, PadCode::kNone};
@@ -245,15 +246,15 @@ QWidget* ConfigDialog::build_hotkeys_page() {
     }
     form->setColumnStretch(3, 1);
     outer->addLayout(form);
-    auto* reset = new QPushButton("Atajos predeterminados", page);
+    auto* reset = new QPushButton(T("Atajos predeterminados"), page);
     connect(reset, &QPushButton::clicked, this, [this] { cfg_.hotkeys = AppConfig::default_hotkeys(); refresh_buttons(); });
     auto* row = new QHBoxLayout();
     row->addWidget(reset);
     row->addStretch(1);
     outer->addLayout(row);
-    outer->addWidget(note("Mientras mantienes un atajo, el juego no recibe esos botones. Aun así, el primer botón "
+    outer->addWidget(note(T("Mientras mantienes un atajo, el juego no recibe esos botones. Aun así, el primer botón "
                           "de una combinación llega un instante al juego: por eso conviene empezar con View, "
-                          "que en DS y 3DS es Select y rara vez hace algo.", page));
+                          "que en DS y 3DS es Select y rara vez hace algo."), page));
     outer->addStretch(1);
     return page;
 }
@@ -272,8 +273,8 @@ QWidget* ConfigDialog::build_audio_page() {
     update(cfg_.volume);
     row->addWidget(volume_, 1);
     row->addWidget(volume_label_);
-    form->addRow("Volumen", row);
-    mute_ = new QCheckBox("Silenciar el juego", page);
+    form->addRow(T("Volumen"), row);
+    mute_ = new QCheckBox(T("Silenciar el juego"), page);
     mute_->setChecked(cfg_.muted);
     form->addRow("", mute_);
     return page;
@@ -289,27 +290,27 @@ QWidget* ConfigDialog::build_folders_page() {
     auto* grid = new QGridLayout();
     struct Row { const char* label; QLineEdit** edit; QString* value; const char* fallback; const char* help; };
     Row rows[] = {
-        {"Juegos", &games_edit_, &cfg_.games_dir, nullptr, "Donde se buscan los juegos de la biblioteca."},
-        {"Partidas guardadas", &saves_edit_, &cfg_.saves_dir, "saves",
-         "Las partidas de los juegos (.sav de DS; Azahar guarda las de 3DS en su subcarpeta Azahar)."},
-        {"Estados guardados", &states_edit_, &cfg_.states_dir, "states", "Los estados de F5 / F9."},
-        {"Sistema (BIOS)", &system_edit_, &cfg_.system_dir, "system",
-         "Archivos de sistema que pones tú, como las BIOS de DS en la subcarpeta melonDS."},
+        {N("Juegos"), &games_edit_, &cfg_.games_dir, nullptr, N("Donde se buscan los juegos de la biblioteca.")},
+        {N("Partidas guardadas"), &saves_edit_, &cfg_.saves_dir, "saves",
+         N("Las partidas de los juegos (.sav de DS; Azahar guarda las de 3DS en su subcarpeta Azahar).")},
+        {N("Estados guardados"), &states_edit_, &cfg_.states_dir, "states", N("Los estados de F5 / F9.")},
+        {N("Sistema (BIOS)"), &system_edit_, &cfg_.system_dir, "system",
+         N("Archivos de sistema que pones tú, como las BIOS de DS en la subcarpeta melonDS.")},
     };
     int r = 0;
     for (const Row& row : rows) {
-        grid->addWidget(new QLabel(QString("<b>%1</b>").arg(row.label), page), r, 0);
+        grid->addWidget(new QLabel(QString("<b>%1</b>").arg(T(row.label)), page), r, 0);
         auto* edit = new QLineEdit(page);
         edit->setReadOnly(true);
         *row.edit = edit;
         grid->addWidget(edit, r, 1);
-        auto* change = new QPushButton("Cambiar…", page);
-        auto* open = new QPushButton("Abrir", page);
+        auto* change = new QPushButton(T("Cambiar…"), page);
+        auto* open = new QPushButton(T("Abrir"), page);
         QString* value = row.value;
         const char* fallback = row.fallback;
         connect(change, &QPushButton::clicked, this, [this, value, fallback] {
             QString start = fallback ? effective_dir(*value, fallback) : *value;
-            QString dir = QFileDialog::getExistingDirectory(this, "Elegir carpeta", start);
+            QString dir = QFileDialog::getExistingDirectory(this, T("Elegir carpeta"), start);
             if (dir.isEmpty()) return;
             *value = dir;
             refresh_buttons();
@@ -323,17 +324,17 @@ QWidget* ConfigDialog::build_folders_page() {
         grid->addWidget(change, r, 2);
         grid->addWidget(open, r, 3);
         if (fallback) {
-            auto* reset = new QPushButton("Predeterminada", page);
+            auto* reset = new QPushButton(T("Predeterminada"), page);
             connect(reset, &QPushButton::clicked, this, [this, value] { value->clear(); refresh_buttons(); });
             grid->addWidget(reset, r, 4);
         }
-        grid->addWidget(note(row.help, page), r + 1, 1, 1, 4);
+        grid->addWidget(note(T(row.help), page), r + 1, 1, 1, 4);
         r += 2;
     }
     grid->setColumnStretch(1, 1);
     outer->addLayout(grid);
-    outer->addWidget(note("Las carpetas nuevas se usan desde el próximo juego que abras. "
-                          "Los archivos que ya tengas no se mueven: cópialos tú si quieres conservarlos.", page));
+    outer->addWidget(note(T("Las carpetas nuevas se usan desde el próximo juego que abras. "
+                          "Los archivos que ya tengas no se mueven: cópialos tú si quieres conservarlos."), page));
     outer->addStretch(1);
     return page;
 }
@@ -343,35 +344,35 @@ QWidget* ConfigDialog::build_ds_page() {
     auto* outer = new QVBoxLayout(page);
     auto* form = new QFormLayout();
     ds_bios_ = new QComboBox(page);
-    for (const char* name : kDsBiosNames) ds_bios_->addItem(QString::fromUtf8(name));
+    for (const char* name : kDsBiosNames) ds_bios_->addItem(T(name));
     ds_bios_->setCurrentIndex(cfg_.ds_bios);
-    form->addRow("BIOS y firmware", ds_bios_);
+    form->addRow(T("BIOS y firmware"), ds_bios_);
     ds_language_ = new QComboBox(page);
     for (const char* lang : kDsLanguageValues) {
-        QString s = QString::fromUtf8(lang);
+        QString s = T(lang);
         s[0] = s[0].toUpper();
         ds_language_->addItem(s);
     }
     ds_language_->setCurrentIndex(cfg_.ds_language);
-    form->addRow("Idioma de la consola", ds_language_);
+    form->addRow(T("Idioma de la consola"), ds_language_);
     ds_console_ = new QComboBox(page);
-    ds_console_->addItem("Nintendo DS");
-    ds_console_->addItem("Nintendo DSi (necesita tus archivos de DSi)");
+    ds_console_->addItem(T("Nintendo DS"));
+    ds_console_->addItem(T("Nintendo DSi (necesita tus archivos de DSi)"));
     ds_console_->setCurrentIndex(cfg_.ds_dsi ? 1 : 0);
-    ds_console_->setToolTip("El modo DSi sirve para juegos DSiWare y las mejoras de DSi de algunos juegos.\n"
-                            "Si faltan archivos, se arranca como DS.");
-    form->addRow("Consola", ds_console_);
+    ds_console_->setToolTip(T("El modo DSi sirve para juegos DSiWare y las mejoras de DSi de algunos juegos.\n"
+                            "Si faltan archivos, se arranca como DS."));
+    form->addRow(T("Consola"), ds_console_);
     outer->addLayout(form);
-    outer->addWidget(note("El idioma se usa con el firmware generado (las BIOS libres). Con tu propio firmware "
-                          "se respeta el idioma que tenga. Los juegos con un solo idioma no cambian.", page));
+    outer->addWidget(note(T("El idioma se usa con el firmware generado (las BIOS libres). Con tu propio firmware "
+                          "se respeta el idioma que tenga. Los juegos con un solo idioma no cambian."), page));
 
-    auto* box = new QGroupBox("Tus archivos de la consola", page);
+    auto* box = new QGroupBox(T("Tus archivos de la consola"), page);
     auto* bl = new QVBoxLayout(box);
     ds_status_ = new QLabel(box);
     ds_status_->setTextFormat(Qt::RichText);
     ds_status_->setWordWrap(true);
     bl->addWidget(ds_status_);
-    auto* open = new QPushButton("Abrir la carpeta de las BIOS", box);
+    auto* open = new QPushButton(T("Abrir la carpeta de las BIOS"), box);
     connect(open, &QPushButton::clicked, this, [this] {
         QString dir = effective_dir(cfg_.system_dir, "system") + QDir::separator() + "melonDS";
         QDir().mkpath(dir);
@@ -379,16 +380,16 @@ QWidget* ConfigDialog::build_ds_page() {
     });
     auto* row = new QHBoxLayout();
     row->addWidget(open);
-    auto* recheck = new QPushButton("Comprobar de nuevo", box);
+    auto* recheck = new QPushButton(T("Comprobar de nuevo"), box);
     connect(recheck, &QPushButton::clicked, this, &ConfigDialog::refresh_ds_status);
     row->addWidget(recheck);
     row->addStretch(1);
     bl->addLayout(row);
-    bl->addWidget(note("Las de DS son opcionales: las BIOS libres de melonDS funcionan con casi todos los juegos. "
+    bl->addWidget(note(T("Las de DS son opcionales: las BIOS libres de melonDS funcionan con casi todos los juegos. "
                        "El modo DSi necesita además los archivos de una DSi (no hay versión libre). "
-                       "Todos deben ser copias de tu propia consola.", box));
+                       "Todos deben ser copias de tu propia consola."), box));
     outer->addWidget(box);
-    outer->addWidget(note("Estos ajustes se aplican al abrir un juego de DS.", page));
+    outer->addWidget(note(T("Estos ajustes se aplican al abrir un juego de DS."), page));
     outer->addStretch(1);
     return page;
 }
@@ -398,23 +399,23 @@ void ConfigDialog::refresh_ds_status() {
     struct File { const char* name; qint64 size; } files[] = {
         {"bios9.bin", 4096}, {"bios7.bin", 16384}, {"firmware.bin", -1},
         {"bios9i.bin", 65536}, {"bios7i.bin", 65536}, {"dsi_firmware.bin", -1}, {"dsi_nand.bin", -2}};
-    QString html = QString("Carpeta: %1<br>").arg(QDir::toNativeSeparators(dir.absolutePath()).toHtmlEscaped());
+    QString html = QString(T("Carpeta: %1<br>")).arg(QDir::toNativeSeparators(dir.absolutePath()).toHtmlEscaped());
     int found = 0, found_dsi = 0, i = 0;
     for (const File& f : files) {
-        if (i == 3) html += "<br><i>Para el modo DSi (además de bios9 y bios7):</i><br>";
+        if (i == 3) html += T("<br><i>Para el modo DSi (además de bios9 y bios7):</i><br>");
         QFileInfo fi(dir.filePath(f.name));
         bool ok = fi.isFile() && (f.size == -2 ? fi.size() >= 200 * 1024 * 1024
                                   : f.size < 0 ? fi.size() >= 128 * 1024 : fi.size() == f.size);
         (i < 3 ? found : found_dsi) += ok;
         ++i;
-        html += QString("%1 %2%3<br>")
-                    .arg(ok ? "<span style='color:#2e9d4a'>✔</span>" : "<span style='color:#c0392b'>✘</span>",
-                         f.name, fi.isFile() && !ok ? " (tamaño incorrecto)" : "");
+        html += QString(T("%1 %2%3<br>"))
+                    .arg(ok ? QString("<span style='color:#2e9d4a'>✔</span>") : QString("<span style='color:#c0392b'>✘</span>"),
+                         f.name, fi.isFile() && !ok ? T(" (tamaño incorrecto)") : "");
     }
-    html += found == 3 ? "<br><b>DS: están las tres, se usarán si eliges «Usar las mías».</b>"
-                       : "<br><b>DS: faltan archivos, se usarán las BIOS libres.</b>";
-    html += found_dsi == 4 && found >= 2 ? "<br><b>DSi: listo.</b>"
-                                         : "<br><b>DSi: faltan archivos, los juegos se abrirán en modo DS.</b>";
+    html += found == 3 ? T("<br><b>DS: están las tres, se usarán si eliges «Usar las mías».</b>")
+                       : T("<br><b>DS: faltan archivos, se usarán las BIOS libres.</b>");
+    html += found_dsi == 4 && found >= 2 ? T("<br><b>DSi: listo.</b>")
+                                         : T("<br><b>DSi: faltan archivos, los juegos se abrirán en modo DS.</b>");
     ds_status_->setText(html);
 }
 
@@ -441,7 +442,7 @@ void ConfigDialog::start_pad_capture(Target target, int index) {
     stop_pad_capture();
     for (auto* kb : key_buttons_) kb->stop_capture();
     if (!input_.has_pad()) {
-        set_status("Conecta un mando para asignar sus botones.");
+        set_status(T("Conecta un mando para asignar sus botones."));
         refresh_buttons();
         return;
     }
@@ -451,8 +452,8 @@ void ConfigDialog::start_pad_capture(Target target, int index) {
     pad_seen_.clear();
     pad_clock_.start();
     QPushButton* b = target == Target::Control ? pad_buttons_[index] : hotkey_buttons_[index];
-    b->setText(target == Target::Control ? "Pulsa un botón…" : "Pulsa el botón o la combinación…");
-    set_status("Esperando el mando (6 segundos)…");
+    b->setText(target == Target::Control ? T("Pulsa un botón…") : T("Pulsa el botón o la combinación…"));
+    set_status(T("Esperando el mando (6 segundos)…"));
     refresh_buttons();
     pad_timer_.start();
 }
@@ -467,7 +468,7 @@ void ConfigDialog::pad_tick() {
     input_.poll_pad();
     if (pad_clock_.elapsed() > kCaptureTimeoutMs) {
         stop_pad_capture();
-        set_status("No se pulsó nada: sin cambios.");
+        set_status(T("No se pulsó nada: sin cambios."));
         refresh_buttons();
         return;
     }
@@ -482,10 +483,10 @@ void ConfigDialog::pad_tick() {
         for (int j = 0; j < CtlCount; ++j)
             if (j != pad_index_ && cfg_.pad[j] == code) {
                 cfg_.pad[j] = PadCode::kNone;
-                set_status(QString("%1 estaba en «%2»: ese botón queda sin asignar en el mando.")
-                               .arg(pad_code_name(code), QString::fromUtf8(kControlInfo[j].name)));
+                set_status(QString(T("%1 estaba en «%2»: ese botón queda sin asignar en el mando."))
+                               .arg(pad_code_name(code), T(kControlInfo[j].name)));
             }
-        if (status_->text().startsWith("Esperando")) set_status(QString());
+        if (status_->text() == T("Esperando el mando (6 segundos)…")) set_status(QString());
         cfg_.pad[pad_index_] = code;
         stop_pad_capture();
         refresh_buttons();
@@ -502,8 +503,8 @@ void ConfigDialog::pad_tick() {
         for (int j = 0; j < HkCount; ++j)
             if (j != pad_index_ && cfg_.hotkeys[j] == combo) {
                 cfg_.hotkeys[j] = {PadCode::kNone, PadCode::kNone};
-                set_status(QString("Esa combinación estaba en «%1»: ese atajo queda sin asignar.")
-                               .arg(QString::fromUtf8(kHotkeyInfo[j].name)));
+                set_status(QString(T("Esa combinación estaba en «%1»: ese atajo queda sin asignar."))
+                               .arg(T(kHotkeyInfo[j].name)));
             }
         stop_pad_capture();
         refresh_buttons();

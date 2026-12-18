@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iterator>
 
+#include "i18n.h"
 #include "paths.h"
 
 namespace fs = std::filesystem;
@@ -108,21 +109,21 @@ bool EmuSession::start(const std::string& core_path, const std::string& game_pat
 
     bool loaded = false;
     if (game_path.empty()) {
-        if (!core_.env.support_no_game) return fail("este núcleo necesita un juego");
+        if (!core_.env.support_no_game) return fail(I18n::tr("este núcleo necesita un juego"));
         loaded = core_.api.load_game(nullptr);
     } else {
         retro_game_info info{};
         info.path = game_path.c_str();
         if (!sys.need_fullpath) {
             std::ifstream f(to_path(game_path), std::ios::binary);
-            if (!f) return fail("no se pudo leer el archivo");
+            if (!f) return fail(I18n::tr("no se pudo leer el archivo"));
             rom_.assign(std::istreambuf_iterator<char>(f), {});
             info.data = rom_.data();
             info.size = rom_.size();
         }
         loaded = core_.api.load_game(&info);
     }
-    if (!loaded) return fail("el núcleo no pudo cargar el juego (¿archivo dañado o cifrado?)");
+    if (!loaded) return fail(I18n::tr("el núcleo no pudo cargar el juego (¿archivo dañado o cifrado?)"));
 
     // Resolución, fps y audio que pide el núcleo
     core_.api.get_system_av_info(&core_.env.av_info);
@@ -141,7 +142,7 @@ bool EmuSession::start(const std::string& core_path, const std::string& game_pat
             core_.api.unload_game();
             audio.shutdown();
             vulkan_.shutdown();
-            return fail("Vulkan: " + vk_error + ". Elige OpenGL en Ver → Motor gráfico (3DS).");
+            return fail(I18n::tr("Vulkan: %1. Elige OpenGL en Ver → Motor gráfico (3DS).", vk_error));
         }
         core_.env.hw_interface = vulkan_.iface();
         if (core_.env.hw.context_reset) core_.env.hw.context_reset();
@@ -254,7 +255,7 @@ bool EmuSession::save_state(int slot, std::string& message) {
     size_t size = core_.api.serialize_size();
     std::vector<unsigned char> data(size);
     if (size == 0 || !core_.api.serialize(data.data(), data.size())) {
-        message = "No se pudo guardar el estado";
+        message = I18n::tr("No se pudo guardar el estado");
         return false;
     }
     std::string path = state_path(slot), tmp = path + ".tmp";
@@ -263,11 +264,11 @@ bool EmuSession::save_state(int slot, std::string& message) {
     {
         std::ofstream f(to_path(tmp), std::ios::binary | std::ios::trunc);
         f.write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()));
-        if (!f) { message = "No se pudo escribir el archivo del estado"; return false; }
+        if (!f) { message = I18n::tr("No se pudo escribir el archivo del estado"); return false; }
     }
     fs::rename(to_path(tmp), to_path(path), ec); // nunca dejar un estado a medias
-    if (ec) { message = "No se pudo escribir el archivo del estado"; return false; }
-    message = "Estado guardado en la ranura " + std::to_string(slot);
+    if (ec) { message = I18n::tr("No se pudo escribir el archivo del estado"); return false; }
+    message = I18n::tr("Estado guardado en la ranura %1", std::to_string(slot));
     return true;
 }
 
@@ -275,16 +276,16 @@ bool EmuSession::load_state(int slot, std::string& message) {
     if (!active_) return false;
     std::ifstream f(to_path(state_path(slot)), std::ios::binary);
     if (!f) {
-        message = "La ranura " + std::to_string(slot) + " está vacía";
+        message = I18n::tr("La ranura %1 está vacía", std::to_string(slot));
         return false;
     }
     std::vector<unsigned char> data(std::istreambuf_iterator<char>(f), {});
     if (data.empty() || !core_.api.unserialize(data.data(), data.size())) {
-        message = "No se pudo cargar el estado de la ranura " + std::to_string(slot);
+        message = I18n::tr("No se pudo cargar el estado de la ranura %1", std::to_string(slot));
         return false;
     }
     audio.clear();
-    message = "Estado cargado de la ranura " + std::to_string(slot);
+    message = I18n::tr("Estado cargado de la ranura %1", std::to_string(slot));
     return true;
 }
 

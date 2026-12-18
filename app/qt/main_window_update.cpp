@@ -7,9 +7,11 @@
 //    los archivos del programa. Lo que se reemplaza se guarda en "version_anterior".
 //    Partidas, estados, capturas, copias, portadas, trucos y MaxDs.ini no se tocan nunca.
 // 4. MaxDs+ se vuelve a abrir solo con la versión nueva.
+#include "tr.h"
 #include "main_window.h"
 #include "maxds_version.h"
 
+#include <QActionGroup>
 #include <QApplication>
 #include <QCheckBox>
 #include <QDialog>
@@ -63,13 +65,38 @@ void log(const QString& s) { std::printf("Actualización: %s\n", s.toUtf8().cons
 
 } // namespace
 
+// Config -> Idioma: los idiomas de la carpeta "idiomas". Se aplica al volver a abrir MaxDs+.
+void MainWindow::build_language_menu(QMenu* config) {
+    QMenu* menu = config->addMenu(T("&Idioma / Language"));
+    auto* group = new QActionGroup(menu);
+    QString folder = QDir(QCoreApplication::applicationDirPath()).filePath("idiomas");
+    for (const I18n::Language& lang : I18n::available(folder.toStdString())) {
+        QString code = QString::fromStdString(lang.code);
+        QAction* a = menu->addAction(QString::fromStdString(lang.name));
+        a->setCheckable(true);
+        a->setChecked(code.toStdString() == I18n::current());
+        group->addAction(a);
+        connect(a, &QAction::triggered, this, [this, code] {
+            if (code.toStdString() == I18n::current()) return;
+            settings_.setValue("idioma", code);
+            settings_.sync();
+            auto answer = QMessageBox::question(this, T("Idioma / Language"),
+                T("El idioma cambiará al volver a abrir MaxDs+.\nThe language will change when MaxDs+ restarts.\n\n¿Reiniciar ahora? / Restart now?"));
+            if (answer != QMessageBox::Yes) return;
+            if (session_.active()) back_to_library(); // guarda la partida
+            QProcess::startDetached(QCoreApplication::applicationFilePath(), {}, QCoreApplication::applicationDirPath());
+            close();
+        });
+    }
+}
+
 QString MainWindow::running_version() const {
     return opts_.fake_version.isEmpty() ? QString(MAXDS_VERSION) : opts_.fake_version;
 }
 
 void MainWindow::build_update_menu(QMenu* help) {
-    help->addAction("&Buscar actualizaciones…", this, [this] { check_for_updates(true); });
-    QAction* automatic = help->addAction("Buscar actualizaciones al &abrir");
+    help->addAction(T("&Buscar actualizaciones…"), this, [this] { check_for_updates(true); });
+    QAction* automatic = help->addAction(T("Buscar actualizaciones al &abrir"));
     automatic->setCheckable(true);
     automatic->setChecked(settings_.value("actualizaciones/al_abrir", true).toBool());
     connect(automatic, &QAction::toggled, this, [this](bool on) { settings_.setValue("actualizaciones/al_abrir", on); });
@@ -84,9 +111,9 @@ void MainWindow::startup_update_check() {
         settings_.remove("actualizaciones/instalada");
         if (compare_versions(installed, MAXDS_VERSION) == 0 && opts_.frames <= 0)
             QTimer::singleShot(500, this, [this] {
-                QMessageBox::information(this, "MaxDs+ actualizado",
-                    QString("Ya tienes MaxDs+ %1.\n\nTus partidas y ajustes siguen igual. La versión anterior "
-                            "quedó guardada en la carpeta «version_anterior» por si la necesitas.").arg(MAXDS_VERSION));
+                QMessageBox::information(this, T("MaxDs+ actualizado"),
+                    QString(T("Ya tienes MaxDs+ %1.\n\nTus partidas y ajustes siguen igual. La versión anterior "
+                            "quedó guardada en la carpeta «version_anterior» por si la necesitas.")).arg(MAXDS_VERSION));
             });
     }
     if (opts_.test_update) { QTimer::singleShot(200, this, [this] { check_for_updates(true); }); return; }
@@ -107,14 +134,14 @@ void MainWindow::check_for_updates(bool manual) {
         auto fail = [&](const QString& why) {
             log("no se pudo comprobar: " + why);
             if (manual && !opts_.test_update)
-                QMessageBox::warning(this, "Buscar actualizaciones",
-                                     "No se pudo comprobar si hay una versión nueva.\n\n" + why);
+                QMessageBox::warning(this, T("Buscar actualizaciones"),
+                                     T("No se pudo comprobar si hay una versión nueva.\n\n") + why);
             if (opts_.test_update) close();
         };
         if (reply->error() != QNetworkReply::NoError) { fail(reply->errorString()); return; }
         QJsonObject rel = QJsonDocument::fromJson(reply->readAll()).object();
         QString tag = rel.value("tag_name").toString();
-        if (tag.isEmpty()) { fail("respuesta inesperada de GitHub"); return; }
+        if (tag.isEmpty()) { fail(T("respuesta inesperada de GitHub")); return; }
 
         QString url;
         qint64 size = 0;
@@ -131,13 +158,13 @@ void MainWindow::check_for_updates(bool manual) {
         log(QString("última publicada %1, esta es %2").arg(tag, running_version()));
         if (compare_versions(tag, running_version()) <= 0) {
             if (manual && !opts_.test_update)
-                QMessageBox::information(this, "Buscar actualizaciones",
-                                         QString("Tienes la última versión (%1).").arg(running_version()));
+                QMessageBox::information(this, T("Buscar actualizaciones"),
+                                         QString(T("Tienes la última versión (%1).")).arg(running_version()));
             if (opts_.test_update) close();
             return;
         }
         if (!manual && settings_.value("actualizaciones/omitir").toString() == tag) return;
-        if (url.isEmpty()) { fail("la versión " + tag + " no tiene un ZIP para descargar"); return; }
+        if (url.isEmpty()) { fail(T("la versión ") + tag + T(" no tiene un ZIP para descargar")); return; }
         offer_update(tag, rel.value("name").toString(), rel.value("body").toString(), url, size);
     });
 }
@@ -147,23 +174,23 @@ void MainWindow::offer_update(const QString& tag, const QString& title, const QS
     if (opts_.test_update) { download_update(tag, url, size); return; } // pruebas: aceptar solo
 
     QDialog dialog(this);
-    dialog.setWindowTitle("Hay una versión nueva de MaxDs+");
+    dialog.setWindowTitle(T("Hay una versión nueva de MaxDs+"));
     dialog.resize(560, 460);
     auto* layout = new QVBoxLayout(&dialog);
-    auto* head = new QLabel(QString("<b>%1</b> ya está disponible. Tú tienes la %2.<br>"
-                                    "Tus partidas y ajustes no se tocan al actualizar.")
+    auto* head = new QLabel(QString(T("<b>%1</b> ya está disponible. Tú tienes la %2.<br>"
+                                    "Tus partidas y ajustes no se tocan al actualizar."))
                                 .arg((title.isEmpty() ? tag : title).toHtmlEscaped(), running_version()));
     head->setWordWrap(true);
     layout->addWidget(head);
     auto* text = new QTextBrowser;
     text->setOpenExternalLinks(true);
-    text->setMarkdown(notes.isEmpty() ? QString("(Sin notas.)") : notes);
+    text->setMarkdown(notes.isEmpty() ? QString(T("(Sin notas.)")) : notes);
     layout->addWidget(text, 1);
     auto* buttons = new QDialogButtonBox;
-    QPushButton* now = buttons->addButton(QString("Actualizar ahora (%1 MB)").arg(size / 1048576.0, 0, 'f', 1),
+    QPushButton* now = buttons->addButton(QString(T("Actualizar ahora (%1 MB)")).arg(size / 1048576.0, 0, 'f', 1),
                                           QDialogButtonBox::AcceptRole);
-    QPushButton* later = buttons->addButton("Ahora no", QDialogButtonBox::RejectRole);
-    QPushButton* skip = buttons->addButton("Omitir esta versión", QDialogButtonBox::DestructiveRole);
+    QPushButton* later = buttons->addButton(T("Ahora no"), QDialogButtonBox::RejectRole);
+    QPushButton* skip = buttons->addButton(T("Omitir esta versión"), QDialogButtonBox::DestructiveRole);
     layout->addWidget(buttons);
     QAbstractButton* chosen = nullptr;
     connect(buttons, &QDialogButtonBox::clicked, &dialog, [&](QAbstractButton* b) { chosen = b; dialog.accept(); });
@@ -175,10 +202,10 @@ void MainWindow::offer_update(const QString& tag, const QString& title, const QS
     // La carpeta tiene que poder escribirse (no vale, por ejemplo, Archivos de programa).
     QFile probe(QDir(base_dir_).filePath(".prueba_escritura"));
     if (!probe.open(QIODevice::WriteOnly)) {
-        QMessageBox::warning(this, "Actualizar",
-                             "MaxDs+ no puede escribir en su carpeta:\n" + QDir::toNativeSeparators(base_dir_) +
-                                 "\n\nMuévela a otro sitio (por ejemplo, el Escritorio) o descarga la versión "
-                                 "nueva a mano desde GitHub.");
+        QMessageBox::warning(this, T("Actualizar"),
+                             T("MaxDs+ no puede escribir en su carpeta:\n") + QDir::toNativeSeparators(base_dir_) +
+                                 T("\n\nMuévela a otro sitio (por ejemplo, el Escritorio) o descarga la versión "
+                                 "nueva a mano desde GitHub."));
         return;
     }
     probe.close();
@@ -202,8 +229,8 @@ void MainWindow::download_update(const QString& tag, const QString& url, qint64 
 
     QProgressDialog* progress = nullptr;
     if (!opts_.test_update) {
-        progress = new QProgressDialog("Descargando MaxDs+ " + tag + "…", "Cancelar", 0, 1000, this);
-        progress->setWindowTitle("Actualizar MaxDs+");
+        progress = new QProgressDialog(T("Descargando MaxDs+ %1…").arg(tag), T("Cancelar"), 0, 1000, this);
+        progress->setWindowTitle(T("Actualizar MaxDs+"));
         progress->setWindowModality(Qt::WindowModal);
         progress->setMinimumDuration(0);
         progress->setValue(0);
@@ -223,7 +250,7 @@ void MainWindow::download_update(const QString& tag, const QString& url, qint64 
         if (reply->error() != QNetworkReply::NoError) {
             log("descarga fallida: " + reply->errorString());
             if (reply->error() != QNetworkReply::OperationCanceledError && !opts_.test_update)
-                QMessageBox::warning(this, "Actualizar", "No se pudo descargar la actualización.\n\n" + reply->errorString());
+                QMessageBox::warning(this, T("Actualizar"), T("No se pudo descargar la actualización.\n\n") + reply->errorString());
             QDir(QDir(base_dir_).filePath("actualizacion")).removeRecursively();
             if (opts_.test_update) close();
             return;
@@ -237,8 +264,8 @@ void MainWindow::install_update(const QString& tag, const QString& zip_path) {
     auto fail = [&](const QString& why) {
         log("no se pudo instalar: " + why);
         if (!opts_.test_update)
-            QMessageBox::warning(this, "Actualizar", "No se pudo instalar la actualización.\n\n" + why +
-                                                         "\n\nMaxDs+ sigue en la versión " + running_version() + ".");
+            QMessageBox::warning(this, T("Actualizar"), T("No se pudo instalar la actualización.\n\n") + why +
+                                                         T("\n\nMaxDs+ sigue en la versión ") + running_version() + ".");
         if (opts_.test_update) close();
     };
 
@@ -248,13 +275,13 @@ void MainWindow::install_update(const QString& tag, const QString& zip_path) {
     QDir().mkpath(unpacked);
     QString tar = QDir(qEnvironmentVariable("SystemRoot", "C:/Windows")).filePath("System32/tar.exe");
     int code = QProcess::execute(tar, {"-xf", QDir::toNativeSeparators(zip_path), "-C", QDir::toNativeSeparators(unpacked)});
-    if (code != 0) { fail(QString("no se pudo descomprimir el ZIP (tar %1)").arg(code)); return; }
+    if (code != 0) { fail(QString(T("no se pudo descomprimir el ZIP (tar %1)")).arg(code)); return; }
 
     // 2. Encontrar la carpeta que trae MaxDs.exe (el ZIP la puede tener dentro de otra).
     QString root;
     QDirIterator find(unpacked, {"MaxDs.exe"}, QDir::Files, QDirIterator::Subdirectories);
     if (find.hasNext()) root = QFileInfo(find.next()).absolutePath();
-    if (root.isEmpty()) { fail("el ZIP no trae MaxDs.exe"); return; }
+    if (root.isEmpty()) { fail(T("el ZIP no trae MaxDs.exe")); return; }
 
     // 3. Cerrar el juego (guarda la partida) antes de tocar nada.
     if (session_.active()) back_to_library();
@@ -277,10 +304,10 @@ void MainWindow::install_update(const QString& tag, const QString& zip_path) {
         if (QFileInfo::exists(dst)) {
             QString keep = backup.filePath(rel);
             QDir().mkpath(QFileInfo(keep).absolutePath());
-            if (!QFile::rename(dst, keep)) { ok = false; error = "no se pudo apartar " + rel; break; }
+            if (!QFile::rename(dst, keep)) { ok = false; error = T("no se pudo apartar ") + rel; break; }
             moved << rel;
         }
-        if (!QFile::copy(src, dst)) { ok = false; error = "no se pudo copiar " + rel; break; }
+        if (!QFile::copy(src, dst)) { ok = false; error = T("no se pudo copiar ") + rel; break; }
         added << rel;
     }
     if (!ok) { // deshacer: quitar lo nuevo y devolver lo de antes

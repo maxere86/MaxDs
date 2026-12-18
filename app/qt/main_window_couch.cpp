@@ -1,5 +1,6 @@
 // Modo sofá: pantalla completa, biblioteca grande y un menú del juego que se maneja con el mando
 // (botón Xbox). El menú también funciona fuera del modo sofá.
+#include "tr.h"
 #include "main_window.h"
 
 #include <QKeyEvent>
@@ -15,8 +16,8 @@
 namespace {
 
 
-const char* kLayoutShort[4] = {"Una encima de otra", "Una al lado de otra", "Grande + pequeña", "Solo una"};
-const char* kFilterShort[] = {"Píxeles nítidos", "Suave", "Píxeles exactos", "Líneas de TV", "Rejilla LCD"};
+const char* kLayoutShort[4] = {N("Una encima de otra"), N("Una al lado de otra"), N("Grande + pequeña"), N("Solo una")};
+const char* kFilterShort[] = {N("Píxeles nítidos"), N("Suave"), N("Píxeles exactos"), N("Líneas de TV"), N("Rejilla LCD")};
 
 } // namespace
 
@@ -61,32 +62,32 @@ void MainWindow::close_couch_menu() {
 
 std::vector<MainWindow::CouchItem> MainWindow::couch_menu_items() {
     std::vector<CouchItem> items;
-    items.push_back({"Continuar", [this] { close_couch_menu(); }, nullptr});
-    items.push_back({QString("Guardar estado  (ranura %1)").arg(slot_), [this] { close_couch_menu(); save_state(); }, nullptr});
+    items.push_back({T("Continuar"), [this] { close_couch_menu(); }, nullptr});
+    items.push_back({QString(T("Guardar estado  (ranura %1)")).arg(slot_), [this] { close_couch_menu(); save_state(); }, nullptr});
     QString when = QString::fromStdString(session_.state_time(slot_));
-    items.push_back({QString("Cargar estado  (ranura %1%2)").arg(slot_).arg(when.isEmpty() ? ", vacía" : ": " + when),
+    items.push_back({QString(T("Cargar estado  (ranura %1%2)")).arg(slot_).arg(when.isEmpty() ? T(", vacía") : ": " + when),
                      [this] { close_couch_menu(); load_state(); }, nullptr});
-    items.push_back({QString("Ranura:  ◀  %1  ▶").arg(slot_), nullptr, [this](int d) { select_slot((slot_ + 10 + d) % 10); }});
+    items.push_back({QString(T("Ranura:  ◀  %1  ▶")).arg(slot_), nullptr, [this](int d) { select_slot((slot_ + 10 + d) % 10); }});
     int layout = -1;
     for (int i = 0; i < layout_actions_.size(); ++i)
         if (layout_actions_[i]->isChecked()) layout = i;
     if (layout >= 0 && layout_actions_[layout]->isEnabled()) {
-        items.push_back({QString("Pantallas:  ◀  %1  ▶").arg(QString::fromUtf8(kLayoutShort[layout])), nullptr, [this, layout](int d) {
+        items.push_back({QString(T("Pantallas:  ◀  %1  ▶")).arg(T(kLayoutShort[layout])), nullptr, [this, layout](int d) {
                              for (int step = 1; step <= 4; ++step) { // saltar las que este juego no tiene
                                  int next = (layout + 4 + d * step) % 4;
                                  if (layout_actions_[next]->isEnabled()) { set_layout(next); sync_view_menu(); return; }
                              }
                          }});
-        items.push_back({"Intercambiar pantallas", [this] { toggle_swap(); }, nullptr});
+        items.push_back({T("Intercambiar pantallas"), [this] { toggle_swap(); }, nullptr});
     }
     int filter = session_.video.filter();
-    items.push_back({QString("Filtro:  ◀  %1  ▶").arg(QString::fromUtf8(kFilterShort[filter])), nullptr,
+    items.push_back({QString(T("Filtro:  ◀  %1  ▶")).arg(T(kFilterShort[filter])), nullptr,
                      [this, filter](int d) { set_filter((filter + Video::FilterCount + d) % Video::FilterCount); }});
-    items.push_back({"Captura de pantalla", [this] { close_couch_menu(); take_screenshot(); }, nullptr});
-    items.push_back({session_.recorder.active() ? "● Parar la grabación" : "Grabar vídeo", [this] { close_couch_menu(); toggle_recording(); }, nullptr});
-    items.push_back({"Reiniciar el juego", [this] { close_couch_menu(); reset_game(); }, nullptr});
-    items.push_back({"Volver a la biblioteca", [this] { close_couch_menu(); back_to_library(); }, nullptr});
-    items.push_back({couch_ ? "Salir del modo sofá" : "Modo sofá (pantalla completa)",
+    items.push_back({T("Captura de pantalla"), [this] { close_couch_menu(); take_screenshot(); }, nullptr});
+    items.push_back({session_.recorder.active() ? T("● Parar la grabación") : T("Grabar vídeo"), [this] { close_couch_menu(); toggle_recording(); }, nullptr});
+    items.push_back({T("Reiniciar el juego"), [this] { close_couch_menu(); reset_game(); }, nullptr});
+    items.push_back({T("Volver a la biblioteca"), [this] { close_couch_menu(); back_to_library(); }, nullptr});
+    items.push_back({couch_ ? T("Salir del modo sofá") : T("Modo sofá (pantalla completa)"),
                      [this] { close_couch_menu(); set_couch_mode(!couch_); }, nullptr});
     return items;
 }
@@ -167,7 +168,7 @@ void MainWindow::draw_couch_menu() {
     p.setFont(small);
     p.setPen(QColor(150, 155, 172));
     p.drawText(QRectF(0, h - row * 0.9, w, row * 0.8), Qt::AlignCenter,
-               QString::fromUtf8("Ⓐ Elegir   Ⓑ Volver al juego   ◀ ▶ Cambiar"));
+               T("Ⓐ Elegir   Ⓑ Volver al juego   ◀ ▶ Cambiar"));
     p.end();
     session_.video.set_overlay_centered(true);
     session_.video.set_overlay(reinterpret_cast<const uint32_t*>(img.constBits()), img.width(), img.height());
