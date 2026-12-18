@@ -1,0 +1,96 @@
+﻿# Compila el núcleo libretro de Azahar (3DS) con Visual Studio 2022 y lo copia a cores/.
+#
+# Uso:
+#   .\scripts\build_azahar.ps1 -WorkDir C:\dev\azahar -OutDir .\build\bin\cores
+#
+# WorkDir debe ser una ruta CORTA (git falla con rutas muy largas).
+# Requisitos: Git, CMake, Python 3 (para los shaders de Vulkan), Visual Studio 2022 con
+# "Desarrollo para el escritorio con C++".
+
+param(
+    [Parameter(Mandatory)] [string] $WorkDir,
+    [Parameter(Mandatory)] [string] $OutDir,
+    # Versión de Azahar probada con MaxDs+ (commit del 17/12/2026). Admite también una rama o etiqueta.
+    [string] $Ref = "9103e90217ea1ca7252dd03e2cc73d366fe0c91f"
+)
+$ErrorActionPreference = "Stop"
+$src   = Join-Path $WorkDir "src"
+$build = Join-Path $WorkDir "build"
+$patch = Join-Path $PSScriptRoot "..\patches\azahar-msvc-libretro.patch"
+
+# 1. Descargar Azahar con sus submódulos
+if (-not (Test-Path $src)) {
+    if ($Ref -match '^[0-9a-f]{40}$') {
+        # Un commit concreto: se descarga solo ese
+        git -c core.longpaths=true init -q $src
+        git -C $src remote add origin https://github.com/azahar-emu/azahar.git
+        git -C $src -c core.longpaths=true fetch --depth 1 origin $Ref
+        if ($LASTEXITCODE) { throw "no se pudo descargar Azahar $Ref" }
+        git -C $src -c advice.detachedHead=false checkout -q FETCH_HEAD
+        git -C $src -c core.longpaths=true submodule update --init --recursive --depth 1 -j 8
+        if ($LASTEXITCODE) { throw "no se pudieron descargar los submódulos" }
+    } else {
+        git -c core.longpaths=true clone --depth 1 --branch $Ref --recurse-submodules --shallow-submodules -j 8 `
+            https://github.com/azahar-emu/azahar.git $src
+        if ($LASTEXITCODE) { throw "git clone falló" }
+    }
+    # Arreglo: avisos de variables sin usar que Visual Studio trata como errores
+    git -C $src apply (Resolve-Path $patch)
+    if ($LASTEXITCODE) { throw "no se pudo aplicar el parche" }
+}
+
+# 1b. Trucos: el núcleo libretro de Azahar trae retro_cheat_set vacío; aquí se conecta al motor
+#     de trucos Gateway de Azahar. Se aplica solo una vez.
+$lr = Join-Path $src "src\citra_libretro\citra_libretro.cpp"
+$code = [IO.File]::ReadAllText($lr)
+if (-not $code.Contains("Cheats::GatewayCheat")) {
+    $code = [regex]::Replace($code, '#include "core/core.h"', "#include `"core/cheats/cheats.h`"`n#include `"core/cheats/gateway_cheat.h`"`n#include `"core/core.h`"", 1)
+    $code = [regex]::Replace($code, 'void retro_cheat_reset\(\)\s*\{\}', @"
+void retro_cheat_reset() {
+    auto& engine = Core::System::GetInstance().CheatEngine();
+    while (!engine.GetCheats().empty())
+        engine.RemoveCheat(0);
+}
+"@)
+    $code = [regex]::Replace($code, 'void retro_cheat_set\(unsigned index, bool enabled, const char\* code\)\s*\{\}', @"
+// Códigos Gateway: pares "XXXXXXXX YYYYYYYY" separados por '+' o saltos de línea.
+void retro_cheat_set(unsigned index, bool enabled, const char* code) {
+    if (!code)
+        return;
+    std::string text(code);
+    std::replace(text.begin(), text.end(), '+', '\n');
+    auto cheat = std::make_shared<Cheats::GatewayCheat>("Truco " + std::to_string(index), text, "");
+    cheat->SetEnabled(enabled);
+    Core::System::GetInstance().CheatEngine().AddCheat(std::move(cheat));
+}
+"@)
+    if (-not $code.Contains("Cheats::GatewayCheat")) { throw "no se pudieron añadir los trucos a Azahar" }
+    [IO.File]::WriteAllText($lr, $code, (New-Object Text.UTF8Encoding $false))
+}
+
+# 1c. Funciones extra de MaxDs+ (instalar .cia, amiibo): se añaden al final del núcleo libretro.
+$code = [IO.File]::ReadAllText($lr)
+if (-not $code.Contains("==== MaxDs+: funciones extra de Azahar ====")) {
+    $extras = [IO.File]::ReadAllText((Join-Path $PSScriptRoot "..\cores\azahar_extras\maxds_extras.cpp"))
+    [IO.File]::WriteAllText($lr, $code.TrimEnd() + "`n`n" + $extras, (New-Object Text.UTF8Encoding $false))
+}
+
+# 2. Configurar: versión libretro con OpenGL y Vulkan, sin LTO ni tests
+cmake -S $src -B $build -G "Visual Studio 17 2022" -A x64 `
+    -DENABLE_LIBRETRO=ON -DENABLE_VULKAN=ON -DENABLE_LTO=OFF -DENABLE_TESTS=OFF
+if ($LASTEXITCODE) { throw "la configuración de CMake falló" }
+
+# 3. Arreglo: el ensamblador de Visual Studio no crea las subcarpetas de los .asm de cryptopp
+Get-ChildItem (Join-Path $src "externals\cryptopp\src") -Recurse -Filter *.asm | ForEach-Object {
+    $rel = $_.DirectoryName.Substring((Join-Path $src "externals\cryptopp").Length + 1)
+    New-Item -ItemType Directory -Force (Join-Path $build "externals\cryptopp\cryptopp.dir\Release\$rel") | Out-Null
+}
+
+# 4. Compilar (la primera vez tarda bastante)
+cmake --build $build --target citra_libretro --config Release --parallel
+if ($LASTEXITCODE) { throw "la compilación falló" }
+
+# 5. Copiar el núcleo
+New-Item -ItemType Directory -Force $OutDir | Out-Null
+Copy-Item (Join-Path $build "bin\Release\azahar_libretro.dll") $OutDir -Force
+Write-Host "Listo: $(Join-Path $OutDir 'azahar_libretro.dll')"

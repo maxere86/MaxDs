@@ -1,0 +1,275 @@
+// Ventana principal: barra de menús, biblioteca de juegos y la superficie del juego.
+#pragma once
+
+#include <QActionGroup>
+#include <QDateTime>
+#include <QElapsedTimer>
+#include <QHash>
+#include <QImage>
+#include <QMainWindow>
+#include <QSettings>
+#include <QTimer>
+#include <functional>
+#include <map>
+#include <vector>
+
+#include "app_config.h"
+#include "config_dialog.h"
+#include "emu_session.h"
+#include "library.h"
+#include "rewind.h"
+
+class QLabel;
+class QMenu;
+class QStackedWidget;
+class LibraryPage;
+class RenderWindow;
+
+// Opciones de la línea de comandos (también las del modo de pruebas).
+struct LaunchOptions {
+    QStringList games;            // juegos a abrir (varios: uno tras otro, solo en pruebas)
+    QString forced_core;          // ruta de un núcleo concreto
+    QString folder;               // carpeta de juegos
+    QString screenshot;           // pruebas: captura al terminar cada juego
+    QStringList test_options; // pruebas: "clave=valor" aplicadas a mitad de la partida
+    QString config_capture;       // pruebas: capturar cada pestaña de Configuración y salir
+    int filter = -1;              // pruebas: filtro de imagen (sin guardarlo)
+    bool split = false;
+    QString graphics_api;         // pruebas: motor gráfico de 3DS (sin guardarlo)
+    QString gba;                  // pruebas: juego de GBA en la ranura (sin guardarlo)
+    bool blow = false;            // pruebas: soplar al micrófono todo el rato
+    QString test_cia, test_amiibo; // pruebas: instalar / poner a mitad de partida
+    bool test_backup = false;     // pruebas: copia de la partida a mitad de partida
+    bool couch = false;           // pruebas: modo sofá (sin guardarlo)
+    bool test_menu = false;       // pruebas: abrir el menú del juego a mitad de partida
+    bool test_stick = false;      // pruebas: stick derecho hacia abajo a la derecha
+    bool test_shot = false;       // pruebas: captura de pantalla (F12) a mitad de partida
+    bool test_record = false;     // pruebas: grabar vídeo desde el principio hasta el final
+    long frames = -1;             // pruebas: fotogramas por juego
+    long save_at = -1, load_at = -1;
+    long rewind_at = -1;          // pruebas: rebobinar en el fotograma N...
+    int rewind_ticks = 60;        // ...durante tantos fotogramas
+};
+
+class MainWindow : public QMainWindow {
+    Q_OBJECT
+public:
+    MainWindow(const LaunchOptions& options, QWidget* parent = nullptr);
+    ~MainWindow() override;
+
+    bool init(QString& error);   // tras show(): crea el contexto OpenGL
+    EmuSession& session() { return session_; }
+
+    // Llamadas desde la superficie del juego.
+    void handle_key(QKeyEvent* e, bool down);
+    void render_requested();
+
+protected:
+    void closeEvent(QCloseEvent* e) override;
+    void dragEnterEvent(QDragEnterEvent* e) override;
+    void dropEvent(QDropEvent* e) override;
+    void keyPressEvent(QKeyEvent* e) override;
+
+private:
+    // Construcción
+    void build_library_page();
+    void build_menus();
+    QAction* add_action(QMenu* menu, const QString& text, const QKeySequence& key, void (MainWindow::*slot)());
+
+    // Biblioteca y juegos
+    void refresh_library();
+    void choose_folder();
+    void open_game_dialog();
+    bool launch(const QString& path);
+    void back_to_library();
+    void update_recent_menu();
+    void add_recent(const QString& path);
+    void set_cover(const QString& game);
+    void remove_cover(const QString& game);
+    QString covers_dir() const;
+    QString cover_path(const QString& game) const;
+    static QString game_key(const QString& path);
+    QString display_title(const QString& path);
+
+    // Icono y nombre leídos del juego (se guardan mientras el archivo no cambie).
+    struct RomCache {
+        bool loaded = false;
+        qint64 size = 0;
+        QDateTime modified;
+        QString title, subtitle, publisher;
+        QImage icon;
+    };
+    const RomCache& rom_data(const QString& path);
+
+    // Tiempo jugado
+    void start_play_time(const QString& path);
+    void pause_play_time(bool paused);
+    void flush_play_time();
+    // Bucle de emulación
+    void tick();
+    void schedule_next_frame();
+    void library_tick();
+
+    // Acciones de los menús
+    void toggle_pause();
+    void reset_game();
+    void save_state();
+    void load_state();
+    void select_slot(int slot);
+    void toggle_fullscreen();
+    void set_window_scale(int scale);
+    void set_layout(int layout);
+    void toggle_swap();
+    void set_resolution(int factor);
+    void set_filter(int filter);
+    void take_rewind_snapshot();
+    void open_cheats();
+    void set_split(bool on);
+    void apply_split();
+    void apply_cheats();
+    QString cheats_path(const QString& game) const;
+    void open_core_options();
+    void open_config(ConfigDialog::Page page);
+    void apply_config();
+    bool process_pad_hotkeys(); // false si el atajo cerró el juego
+    void show_controls_help();
+    void show_about();
+
+    // Extras (main_window_extras.cpp): micrófono, ranura GBA, .cia, amiibo, 3D, texturas,
+    // ajustes por juego y partidas.
+    void build_file_extras(QMenu* file, QAction* before);
+    void build_system_extras(QMenu* system);
+    void build_view_extras(QMenu* view);
+    void sync_extra_menus();
+    void add_launch_extras(const std::string& core_name, std::map<std::string, std::string>& options);
+    void after_launch_extras();
+    QString per_game_group() const;            // grupo de ajustes del juego abierto
+    bool per_game_active() const;
+    void set_per_game(bool on);
+    std::map<std::string, std::string> effective_options(const std::string& core_name);
+    bool reopen_game(const QString& why);      // pregunta y vuelve a abrir el juego
+    void choose_gba_cart();
+    void install_cia();
+    void insert_amiibo();
+    void set_stereo(const QString& mode);
+    void set_stereo_depth(int depth);
+    void set_custom_textures(bool on);
+    void open_textures_folder();
+    QString textures_folder() const;
+    // Partidas
+    QString backups_dir() const;               // respaldos/<juego>/
+    QString save_location() const;             // .sav (DS) o carpeta de la partida (3DS)
+    bool make_backup(bool automatic, QString& error);
+    void backup_now();
+    void restore_backup();
+    void import_save();
+    void export_save();
+    void open_saves_folder();
+    QString current_game_;                     // juego que se está abriendo o jugando
+    QMenu *mic_menu_ = nullptr, *stereo_menu_ = nullptr, *amiibo_menu_ = nullptr, *saves_menu_ = nullptr;
+    QActionGroup *mic_group_ = nullptr, *stereo_group_ = nullptr, *depth_group_ = nullptr;
+    QAction *act_per_game_ = nullptr, *act_gba_ = nullptr, *act_cia_ = nullptr, *act_textures_ = nullptr;
+    QAction *act_textures_dir_ = nullptr, *act_import_save_ = nullptr, *act_export_save_ = nullptr;
+    QMenu* depth_menu_ = nullptr;
+
+    // Modo sofá y menú del juego con el mando (main_window_couch.cpp)
+    struct CouchItem {
+        QString label;
+        std::function<void()> activate;   // A / Intro
+        std::function<void(int)> adjust;  // ◀ ▶
+    };
+    void set_couch_mode(bool on, bool save = true);
+    void open_couch_menu();
+    void close_couch_menu();
+    std::vector<CouchItem> couch_menu_items();
+    void couch_menu_input(bool up, bool down, bool left, bool right, bool accept, bool back);
+    bool couch_menu_key(QKeyEvent* e, bool down);
+    void draw_couch_menu();
+    bool couch_ = false, menu_open_ = false, menu_was_paused_ = false;
+    int menu_index_ = 0, test_menu_ticks_ = 0;
+    QAction* act_couch_ = nullptr;
+
+    // Capturas y vídeo (main_window_media.cpp)
+    QString media_path(const QString& suffix) const;
+    void take_screenshot();
+    void toggle_recording();
+    void stop_recording();
+    void record_frame();
+    void sync_media_menu();
+    void build_media_menu(QMenu* menu);
+    QAction* act_screenshot_ = nullptr;
+    QAction* act_record_ = nullptr;
+    QString recording_path_;
+
+    void update_actions();
+    void sync_view_menu();
+    void fit_window(int scale);
+    void show_message(const QString& text, int ms = 2500);
+    void refresh_message();
+    std::map<std::string, std::string> saved_options(const std::string& core_name);
+    void store_option(const std::string& key, const std::string& value);
+    QString games_folder() const;
+
+    LaunchOptions opts_;
+    QSettings settings_;
+    AppConfig config_;
+    QString base_dir_;
+    EmuSession session_;
+    std::vector<CoreInfo> cores_;
+    std::vector<GameEntry> games_;
+
+    QStackedWidget* stack_ = nullptr;
+    LibraryPage* library_page_ = nullptr;
+    QHash<QString, RomCache> rom_cache_;
+    bool first_refresh_ = true;
+    QString playing_title_;
+    QString play_path_;
+    qint64 play_ms_ = 0;
+    QElapsedTimer play_clock_;
+    QWidget* render_container_ = nullptr;
+    RenderWindow* render_ = nullptr;
+
+    // Menús y acciones que cambian de estado
+    QList<QAction*> shortcut_actions_;
+    QMenu* recent_menu_ = nullptr;
+    QMenu* save_menu_ = nullptr;
+    QMenu* load_menu_ = nullptr;
+    QAction *act_close_ = nullptr, *act_pause_ = nullptr, *act_reset_ = nullptr, *act_fast_ = nullptr;
+    QAction *act_save_ = nullptr, *act_load_ = nullptr, *act_fullscreen_ = nullptr, *act_swap_ = nullptr;
+    QAction *act_core_options_ = nullptr;
+    QActionGroup* filter_group_ = nullptr;
+    QActionGroup* slot_group_ = nullptr;
+    QActionGroup* layout_group_ = nullptr;
+    QActionGroup* resolution_group_ = nullptr;
+    QList<QAction*> layout_actions_, resolution_actions_, scale_actions_;
+    QMenu* resolution_menu_ = nullptr;
+
+    // Bucle
+    QTimer frame_timer_, library_timer_, message_timer_;
+    QElapsedTimer clock_;
+    qint64 next_frame_ns_ = 0;
+    bool paused_ = false, fast_forward_ = false, fast_hold_ = false, fast_pad_ = false;
+    // Rebobinar
+    Rewind rewind_;
+    QAction* act_rewind_ = nullptr;
+    QAction* act_cheats_ = nullptr;
+    QAction* act_split_ = nullptr;
+    QMenu* api_menu_ = nullptr;
+    QActionGroup* api_group_ = nullptr;
+    bool split_ = false;                       // pantalla inferior en otra ventana
+    class BottomScreenWindow* bottom_ = nullptr;
+    bool rewind_key_ = false, rewind_pad_ = false, was_rewinding_ = false, rewind_empty_shown_ = false;
+    int rewind_snapshots_ = 0;
+    bool rewind_unavailable_ = false; // el núcleo tarda demasiado en guardar estados
+    qint64 rewind_cost_us_ = 0;
+    int rewind_interval_ = 4, frames_since_snapshot_ = 0, test_rewind_left_ = 0;
+    bool hotkey_prev_[HkCount] = {};
+    int slot_ = 1;
+    int fps_count_ = 0;
+    qint64 fps_timer_ns_ = 0;
+    QString message_;
+
+    // Modo de pruebas
+    long test_frame_ = 0;
+    int test_index_ = 0;
+};

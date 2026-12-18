@@ -1,0 +1,87 @@
+<p align="center"><img src="res/MaxDs.png" width="128" alt="Logo de MaxDs+"></p>
+
+<h1 align="center">MaxDs+</h1>
+
+<p align="center">Un solo programa para jugar a <b>Nintendo DS</b> y <b>Nintendo 3DS</b> en Windows.<br>
+Usa <a href="https://melonds.kuribo64.net/">melonDS</a> para DS y <a href="https://azahar-emu.org/">Azahar</a> para 3DS.</p>
+
+---
+
+MaxDs+ es una interfaz propia (Qt) que carga cada emulador como un núcleo
+[libretro](https://www.libretro.com/). Abres tu biblioteca, eliges un juego y MaxDs+ usa el
+motor que toca.
+
+**MaxDs+ no incluye juegos, BIOS, firmware ni claves**, y no los descarga. Usa solo copias
+de tus propios juegos y consolas.
+
+## Funciones
+
+- **Biblioteca** con portadas, pestañas DS / 3DS / ★ Favoritos, búsqueda (Ctrl+F) y tiempo jugado.
+- **Estados guardados** en 10 ranuras, **rebobinar** (opcional) y avance rápido.
+- **Mando** (XInput / SDL) con botones configurables:
+  - el stick derecho mueve un cursor por la pantalla táctil;
+  - **modo sofá** (F10) para manejar todo con el mando.
+- **Pantallas**: varias disposiciones, intercambio, ventana aparte para la pantalla inferior y filtros (LCD, TV…).
+- **3DS**:
+  - OpenGL o Vulkan, resolución aumentada y 3D estereoscópico (anaglifo, lado a lado…);
+  - texturas HD, instalación de actualizaciones y DLC (.cia) y amiibo;
+  - giroscopio: con los sensores del mando o con clic derecho y arrastrar.
+- **DS**:
+  - modo DSi, ranura GBA (Pokémon, etc.) y micrófono (real, o mantener M para soplar).
+- **Trucos**: Action Replay (DS) y Gateway (3DS).
+- **Ajustes propios por juego** y **copias de seguridad** automáticas de las partidas.
+- **Capturas** (F12) y **vídeo MP4 con sonido** (Mayús+F12).
+
+## Descargar
+
+En [Releases](../../releases) hay un ZIP listo para usar: descomprímelo y abre `MaxDs.exe`.
+Es portable: las partidas y los ajustes se guardan en la misma carpeta.
+
+Requisitos: Windows 10/11 de 64 bits y una tarjeta gráfica con OpenGL 4.3 o Vulkan.
+
+## Compilar
+
+Necesitas:
+- Visual Studio 2022 con "Desarrollo para el escritorio con C++";
+- CMake 3.20 o posterior y Git;
+- Qt 6 (MSVC 64 bits);
+- Python 3, solo para el núcleo de 3DS.
+
+```powershell
+# Interfaz + núcleo de DS (melonDS 1.1, SDL2 y Vulkan-Headers se descargan solos)
+cmake -S . -B build -DCMAKE_PREFIX_PATH=C:/Qt/6.10.3/msvc2022_64
+cmake --build build --config Release --target emulador melonds_libretro --parallel
+
+# Núcleo de 3DS (Azahar). Usa una ruta corta para -WorkDir.
+.\scripts\build_azahar.ps1 -WorkDir C:\dev\azahar -OutDir .\build\bin\cores
+
+# Copia portable lista para repartir
+.\scripts\empaquetar.ps1 -Build .\build\bin -Destino C:\MaxDs -Publico
+```
+
+El programa queda en `build\bin\MaxDs.exe`.
+
+### Estructura
+
+| Carpeta | Contenido |
+|---|---|
+| `app/` | El programa: carga de núcleos libretro, vídeo, audio, mando, grabación |
+| `app/qt/` | La interfaz: ventana, biblioteca, configuración, modo sofá |
+| `cores/melonds_libretro/` | Adaptador libretro propio para melonDS |
+| `cores/azahar_extras/` | Funciones extra para Azahar (CIA, amiibo) |
+| `patches/` | Parches para compilar melonDS y Azahar con Visual Studio |
+| `scripts/` | Compilar Azahar, empaquetar y generar el icono |
+
+## Licencia
+
+MaxDs+ es software libre bajo la **GNU GPL versión 3** (ver [LICENSE](LICENSE)).
+
+Incluye o usa:
+- [melonDS](https://github.com/melonDS-emu/melonDS): GPLv3;
+- [Azahar](https://github.com/azahar-emu/azahar), basado en Citra: GPLv3;
+- [SDL2](https://www.libsdl.org/): zlib;
+- [Qt 6](https://www.qt.io/): LGPLv3, enlazado de forma dinámica.
+
+Gracias a los equipos de melonDS, Azahar y Citra: sin su trabajo este proyecto no existiría.
+
+MaxDs+ no está afiliado con Nintendo. "Nintendo DS" y "Nintendo 3DS" son marcas de Nintendo.

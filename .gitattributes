@@ -1,0 +1,6 @@
+# Guardar el texto con saltos de l?nea LF; los parches deben quedar exactamente igual
+* text=auto
+*.patch text eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.ico binary

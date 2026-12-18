@@ -1,0 +1,33 @@
+# Compila la interfaz y el núcleo de DS en cada cambio, para saber que el código sigue compilando.
+# (El núcleo de 3DS tarda mucho más: se compila a mano con scripts/build_azahar.ps1.)
+name: Compilar (Windows)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Configurar
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR"
+
+      - name: Compilar
+        run: cmake --build build --config Release --target emulador melonds_libretro --parallel
+
+      - name: Guardar el resultado
+        uses: actions/upload-artifact@v4
+        with:
+          name: MaxDs-windows-solo-DS
+          path: build/bin

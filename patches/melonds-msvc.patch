@@ -1,0 +1,49 @@
+diff --git a/src/DSi_NWifi.cpp b/src/DSi_NWifi.cpp
+index 269d69a..921ebca 100644
+--- a/src/DSi_NWifi.cpp
++++ b/src/DSi_NWifi.cpp
+@@ -1054,7 +1054,7 @@ void DSi_NWifi::WMI_Command()
+ 
+         case 0x000E: // get channel list
+             {
+-                int nchan = 11; // TODO: customize??
++                constexpr int nchan = 11; // TODO: customize??
+                 u8 reply[2 + (nchan*2) + 2];
+ 
+                 reply[0] = 0;
+diff --git a/src/GPU2D_Soft.cpp b/src/GPU2D_Soft.cpp
+index 2f8afcb..6fac902 100644
+--- a/src/GPU2D_Soft.cpp
++++ b/src/GPU2D_Soft.cpp
+@@ -915,7 +915,9 @@ template<bool mosaic, SoftRenderer::DrawPixel drawPixel>
+ void SoftRenderer::DrawBG_Text(u32 line, u32 bgnum)
+ {
+     // workaround for backgrounds missing on aarch64 with lto build
++#ifndef _MSC_VER
+     asm volatile ("" : : : "memory");
++#endif
+ 
+     u16 bgcnt = CurUnit->BGCnt[bgnum];
+ 
+diff --git a/src/SPU.cpp b/src/SPU.cpp
+index 3c4aca7..5aa0480 100644
+--- a/src/SPU.cpp
++++ b/src/SPU.cpp
+@@ -19,6 +19,7 @@
+ #include <stdio.h>
+ #include <string.h>
+ #include <cmath>
++#include <vector>
+ #include "Platform.h"
+ #include "NDS.h"
+ #include "Mic.h"
+@@ -1022,7 +1023,8 @@ void SPU::EndFrame()
+     BlipTimer = 0;
+ 
+     int avail = blip_samples_avail(BlipLeft);
+-    s16 temp[avail * 2];
++    std::vector<s16> temp_buf(avail * 2); // MSVC no admite arrays de tamaño variable
++    s16* temp = temp_buf.data();
+     blip_read_samples(BlipLeft, temp, avail, true);
+     blip_read_samples(BlipRight, temp + 1, avail, true);
+ 
