@@ -45,6 +45,8 @@ Compress-Archive -Path $carpeta -DestinationPath $zip -CompressionLevel Optimal
 Write-Host ("ZIP: {0:N1} MB" -f ((Get-Item $zip).Length / 1MB))
 
 # ---- Subir el código y la etiqueta, y publicar
+# git y gh escriben su progreso en stderr: no es un error (se mira $LASTEXITCODE).
+$ErrorActionPreference = 'Continue'
 git -C $raiz push origin HEAD
 if ($LASTEXITCODE) { throw 'git push falló' }
 git -C $raiz tag -a $tag -m "MaxDs+ $version"
