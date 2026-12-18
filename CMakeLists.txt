@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 # La versión de MaxDs+: súbela antes de publicar (scripts/publicar.ps1 lo comprueba).
 project(Emulador VERSION 1.3.0 LANGUAGES C CXX)
-# Aplicación "MaxDs+" en discord.com/developers (para el estado en Discord; vacío = desactivado).
-set(MAXDS_DISCORD_ID "" CACHE STRING "Application ID de Discord")
+# Aplicación "MaxDs+" en discord.com/developers (estado en Discord; vacío = desactivado). Es público.
+set(MAXDS_DISCORD_ID "1583583324050296834" CACHE STRING "Application ID de Discord")
 configure_file(cmake/maxds_version.h.in "${CMAKE_BINARY_DIR}/generated/maxds_version.h" @ONLY)
 
 set(CMAKE_CXX_STANDARD 20)

@@ -120,6 +120,8 @@ void DiscordPresence::on_ready_read() {
             ready_ = true;
             std::printf("Discord: conectado\n");
             if (playing_) send_activity();
+        } else if (obj.value("cmd").toString() == "SET_ACTIVITY" && obj.value("evt").isNull()) {
+            std::printf("Discord: estado %s\n", obj.value("data").isObject() ? "puesto" : "quitado");
         } else if (obj.value("evt").toString() == "ERROR") {
             std::printf("Discord: %s\n", qPrintable(obj.value("data").toObject().value("message").toString()));
         }
