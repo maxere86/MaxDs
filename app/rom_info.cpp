@@ -17,9 +17,15 @@ public:
             size_ = static_cast<uint64_t>(f_.tellg());
         }
     }
-    bool ok() const { return bool(f_); }
+    explicit Reader(const std::vector<uint8_t>* mem) : mem_(mem), size_(mem->size()) {}
+    bool ok() const { return mem_ || bool(f_); }
     uint64_t size() const { return size_; }
     bool read(uint64_t offset, void* dst, size_t len) {
+        if (mem_) {
+            if (offset + len > size_) return false;
+            std::memcpy(dst, mem_->data() + offset, len);
+            return true;
+        }
         if (!f_ || offset + len > size_) return false;
         f_.clear();
         f_.seekg(static_cast<std::streamoff>(offset));
@@ -34,6 +40,7 @@ public:
 
 private:
     std::ifstream f_;
+    const std::vector<uint8_t>* mem_ = nullptr;
     uint64_t size_ = 0;
 };
 
@@ -80,6 +87,7 @@ uint8_t expand6(unsigned v) { return uint8_t((v << 2) | (v >> 4)); }
 bool read_nds(Reader& r, RomInfo& out) {
     uint8_t header[0x70];
     if (!r.read(0, header, sizeof(header))) return false;
+    out.game_code.assign(reinterpret_cast<const char*>(header + 0x0C), 4);
     uint32_t banner_off = u32(header + 0x68);
     if (banner_off == 0) return false;
     std::vector<uint8_t> b = r.read(banner_off, 0x840);
@@ -151,6 +159,10 @@ bool read_ncch(Reader& r, uint64_t base, RomInfo& out) {
     uint8_t h[0x200];
     if (!r.read(base, h, sizeof(h)) || std::memcmp(h + 0x100, "NCCH", 4) != 0) return false;
     out.title_id = uint64_t(u32(h + 0x118)) | (uint64_t(u32(h + 0x11C)) << 32); // aunque esté cifrado
+    std::string product(reinterpret_cast<const char*>(h + 0x150), 16);          // "CTR-P-AJRE"
+    product = product.substr(0, product.find('\0'));
+    if (product.size() >= 10 && (product.compare(0, 4, "CTR-") == 0 || product.compare(0, 4, "KTR-") == 0))
+        out.game_code = product.substr(6, 4);
     uint64_t unit = 0x200ull << h[0x18E];
     uint64_t exefs = base + uint64_t(u32(h + 0x1A0)) * unit;
     if (u32(h + 0x1A4) == 0) return false;
@@ -192,16 +204,27 @@ std::string lower_ext(const std::string& path) {
     return ext;
 }
 
+bool read_from(Reader& r, const std::string& ext, RomInfo& out) {
+    if (ext == "nds" || ext == "dsi" || ext == "srl") return read_nds(r, out);
+    if (ext == "3ds" || ext == "cci") return read_ncsd(r, out);
+    if (ext == "cxi" || ext == "app") return read_ncch(r, 0, out);
+    if (ext == "3dsx") return read_3dsx(r, out);
+    return false;
+}
+
 } // namespace
 
 bool read_rom_info(const std::string& path_utf8, RomInfo& out) {
     out = RomInfo{};
     Reader r(path_utf8);
     if (!r.ok()) return false;
-    std::string ext = lower_ext(path_utf8);
-    if (ext == "nds" || ext == "dsi" || ext == "srl") return read_nds(r, out);
-    if (ext == "3ds" || ext == "cci") return read_ncsd(r, out);
-    if (ext == "cxi" || ext == "app") return read_ncch(r, 0, out);
-    if (ext == "3dsx") return read_3dsx(r, out);
-    return false;
+    return read_from(r, lower_ext(path_utf8), out);
+}
+
+bool read_rom_info_bytes(const std::vector<uint8_t>& head, const std::string& ext, RomInfo& out) {
+    out = RomInfo{};
+    Reader r(&head);
+    std::string e = ext;
+    std::transform(e.begin(), e.end(), e.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    return read_from(r, e, out) || !out.game_code.empty();
 }

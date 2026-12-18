@@ -19,6 +19,9 @@
 #include "library.h"
 #include "rewind.h"
 
+struct RomInfo;
+class DiscordPresence;
+
 class QLabel;
 class QMenu;
 class QStackedWidget;
@@ -47,6 +50,7 @@ struct LaunchOptions {
     bool test_record = false;     // pruebas: grabar vídeo desde el principio hasta el final
     bool test_update = false;     // pruebas: buscar, descargar e instalar una actualización sin preguntar
     QString fake_version;         // pruebas: hacer como si esta fuera otra versión
+    int player = 1;               // multijugador local de DS: número de esta ventana (1..4)
     long frames = -1;             // pruebas: fotogramas por juego
     long save_at = -1, load_at = -1;
     long rewind_at = -1;          // pruebas: rebobinar en el fotograma N...
@@ -90,6 +94,19 @@ private:
     void remove_cover(const QString& game);
     QString covers_dir() const;
     QString cover_path(const QString& game) const;
+    // Portadas automáticas (GameTDB): main_window_covers.cpp
+    void queue_auto_covers(const QList<QString>& games);
+    void next_auto_cover();
+    bool auto_covers_enabled() const;
+    QStringList cover_queue_;
+    // Multijugador local de DS (main_window_multi.cpp)
+    void open_player_window();
+    void claim_player_number();
+    QString player_prefix() const; // "Jugador 2 · " en las ventanas de los demás jugadores
+    void* player_mutex_ = nullptr;
+    DiscordPresence* discord_ = nullptr;
+    bool cover_busy_ = false;
+    int covers_downloaded_ = 0;
     static QString game_key(const QString& path);
     QString display_title(const QString& path);
 
@@ -100,8 +117,13 @@ private:
         QDateTime modified;
         QString title, subtitle, publisher;
         QImage icon;
+        QString code;    // código del juego, para la portada automática
     };
     const RomCache& rom_data(const QString& path);
+    // Juegos comprimidos (main_window_archive.cpp)
+    int core_index(const QString& path);                  // también mira dentro de .zip/.7z/.rar
+    QString prepare_archive(const QString& archive, QString& error); // ruta del juego ya descomprimido
+    void read_archive_info(const QString& archive, RomInfo& info);
 
     // Tiempo jugado
     void start_play_time(const QString& path);
@@ -256,6 +278,8 @@ private:
     QActionGroup* resolution_group_ = nullptr;
     QList<QAction*> layout_actions_, resolution_actions_, scale_actions_;
     QMenu* resolution_menu_ = nullptr;
+    int current_res_factor() const;
+    int ds_res_at_launch_ = 1;       // resolución de DS con la que se abrió el juego
 
     // Bucle
     QTimer frame_timer_, library_timer_, message_timer_;

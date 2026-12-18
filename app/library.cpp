@@ -88,7 +88,8 @@ int core_for_file(const std::vector<CoreInfo>& cores, const std::string& path) {
     return -1;
 }
 
-std::vector<GameEntry> scan_games(const std::string& folder, const std::vector<CoreInfo>& cores) {
+std::vector<GameEntry> scan_games(const std::string& folder, const std::vector<CoreInfo>& cores,
+                                  const std::function<int(const std::string&)>& other) {
     std::vector<GameEntry> games;
     if (folder.empty()) return games;
     std::error_code ec;
@@ -99,6 +100,7 @@ std::vector<GameEntry> scan_games(const std::string& folder, const std::vector<C
         if (!it->is_regular_file(fec)) continue;
         std::string path = to_utf8(it->path());
         int core = core_for_file(cores, path);
+        if (core < 0 && other) core = other(path);
         if (core < 0) continue;
         games.push_back({path, title_from_file(it->path()), core});
     }

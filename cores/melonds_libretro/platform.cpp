@@ -6,6 +6,7 @@
 #include "Platform.h"
 #include "SPI_Firmware.h"
 #include "melonds_state.h"
+#include "local_mp.h"
 
 #include <chrono>
 #include <condition_variable>
@@ -274,16 +275,17 @@ void WriteGBASave(const u8* savedata, u32 savelen, u32 writeoffset, u32 writelen
 void WriteFirmware(const Firmware&, u32, u32, void*) {}          // el firmware no se modifica en disco
 void WriteDateTime(int, int, int, int, int, int, void*) {}       // usamos siempre la hora del PC
 
-// ------------------------------------------------------------------ Multijugador local y red (no soportados)
-void MP_Begin(void*) {}
-void MP_End(void*) {}
-int MP_SendPacket(u8*, int, u64, void*) { return 0; }
-int MP_RecvPacket(u8*, u64*, void*) { return 0; }
-int MP_SendCmd(u8*, int, u64, void*) { return 0; }
-int MP_SendReply(u8*, int, u64, u16, void*) { return 0; }
-int MP_SendAck(u8*, int, u64, void*) { return 0; }
-int MP_RecvHostPacket(u8*, u64*, void*) { return 0; }
-u16 MP_RecvReplies(u8*, u64, u16, void*) { return 0; }
+// ------------------------------------------------------------------ Multijugador local (entre ventanas: local_mp.cpp)
+void MP_Begin(void*) { LocalMP::begin(); }
+void MP_End(void*) { LocalMP::end(); }
+int MP_SendPacket(u8* data, int len, u64 ts, void*) { return LocalMP::send_packet(data, len, ts); }
+int MP_RecvPacket(u8* data, u64* ts, void*) { return LocalMP::recv_packet(data, ts); }
+int MP_SendCmd(u8* data, int len, u64 ts, void*) { return LocalMP::send_cmd(data, len, ts); }
+int MP_SendReply(u8* data, int len, u64 ts, u16 aid, void*) { return LocalMP::send_reply(data, len, ts, aid); }
+int MP_SendAck(u8* data, int len, u64 ts, void*) { return LocalMP::send_ack(data, len, ts); }
+int MP_RecvHostPacket(u8* data, u64* ts, void*) { return LocalMP::recv_host_packet(data, ts); }
+u16 MP_RecvReplies(u8* data, u64 ts, u16 aidmask, void*) { return LocalMP::recv_replies(data, ts, aidmask); }
+// Internet por wifi (Nintendo WFC): no.
 int Net_SendPacket(u8*, int len, void*) { return len; }
 int Net_RecvPacket(u8*, void*) { return 0; }
 

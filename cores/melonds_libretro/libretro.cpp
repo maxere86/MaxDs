@@ -1,12 +1,15 @@
 // Núcleo libretro de Nintendo DS basado en melonDS (GPLv3).
 //
 // Imagen: las dos pantallas apiladas (arriba la superior), 256x384, XRGB8888.
+// Resolución aumentada (opción melonds_resolucion > 1 al abrir el juego): el 3D se dibuja con el
+// renderizador OpenGL de melonDS a 2x..5x y la imagen sale por la GPU (libretro HW render).
 // Táctil: el puntero/ratón sobre la mitad inferior.
 // BIOS: si en <system>/melonDS/ están bios9.bin, bios7.bin y firmware.bin se usan;
 //       si no, las BIOS libres de melonDS (FreeBIOS) y un firmware generado.
 
 #include "libretro.h"
 #include "melonds_state.h"
+#include "local_mp.h"
 
 #include "Args.h"
 #include "GPU.h"
@@ -20,6 +23,9 @@
 #include "DSi.h"
 #include "DSi_NAND.h"
 #include "GBACart.h"
+#include "GPU3D_OpenGL.h"
+#include "GPU3D_Soft.h"
+#include "PlatformOGL.h"
 
 #include <algorithm>
 #include <cctype>
@@ -80,13 +86,30 @@ void blit(const uint32_t* src, const Placement& p, unsigned out_w) {
     }
 }
 
+const char* get_variable(const char* key);
+
+// ---- Resolución aumentada (OpenGL)
+retro_hw_render_callback hw_render{};
+bool gl_mode = false;            // se pidió la GPU al abrir el juego
+bool gl_ready = false;           // contexto listo y renderizador OpenGL puesto
+int res_scale = 1;               // escala pedida (1..5)
+GLRenderer* gl_renderer = nullptr;
+GLuint gl_program = 0, gl_vao = 0, gl_vbo = 0;
+
+int wanted_scale() {
+    int s = std::atoi(get_variable("melonds_resolucion"));
+    return std::clamp(s, 1, 5);
+}
+int out_scale() { return gl_mode ? res_scale : 1; } // la imagen sale a esta escala
+
 retro_game_geometry current_geometry() {
     Arrangement a = arrangement();
     retro_game_geometry g{};
-    g.base_width = a.w;
-    g.base_height = a.h;
-    g.max_width = kMaxW;
-    g.max_height = kMaxH;
+    int s = out_scale();
+    g.base_width = a.w * s;
+    g.base_height = a.h * s;
+    g.max_width = kMaxW * s;
+    g.max_height = kMaxH * s;
     g.aspect_ratio = float(a.w) / float(a.h);
     return g;
 }
@@ -105,9 +128,17 @@ bool read_options() {
     bool changed = new_layout != layout || new_swapped != swapped;
     layout = new_layout;
     swapped = new_swapped;
+    int scale = wanted_scale();
+    if (gl_mode && scale != res_scale) {
+        res_scale = scale;
+        if (gl_renderer) gl_renderer->SetScaleFactor(scale);
+        changed = true;
+    }
     return changed;
 }
 int16_t audio_buffer[4096 * 2];
+
+
 
 // ---- Cursor táctil con el stick derecho (R3 = tocar). Se ve mientras se usa y 2 s después.
 struct StickCursor {
@@ -240,6 +271,175 @@ void set_clock_to_now(NDS& nds) {
                         local.tm_min, local.tm_sec);
 }
 
+// ---- Resolución aumentada: salida por la GPU
+// El compositor de melonDS deja las dos pantallas en una textura de 256s x 386s (arriba la superior,
+// 2s líneas de separación, abajo la inferior), con los colores en orden BGR. Se dibujan con un
+// shader mínimo en su sitio del framebuffer del programa (origen abajo a la izquierda).
+
+const char* kPresentVS = R"(#version 150
+in vec2 aPos;
+in vec2 aUV;
+out vec2 vUV;
+void main() { vUV = aUV; gl_Position = vec4(aPos, 0.0, 1.0); }
+)";
+const char* kPresentFS = R"(#version 150
+uniform sampler2D uTex;
+in vec2 vUV;
+out vec4 oColor;
+void main() { oColor = vec4(texture(uTex, vUV).bgr, 1.0); }
+)";
+
+GLuint compile_program() {
+    auto shader = [](GLenum type, const char* src) {
+        GLuint sh = glCreateShader(type);
+        glShaderSource(sh, 1, &src, nullptr);
+        glCompileShader(sh);
+        GLint ok = 0;
+        glGetShaderiv(sh, GL_COMPILE_STATUS, &ok);
+        if (!ok) { glDeleteShader(sh); return GLuint(0); }
+        return sh;
+    };
+    GLuint vs = shader(GL_VERTEX_SHADER, kPresentVS), fs = shader(GL_FRAGMENT_SHADER, kPresentFS);
+    if (!vs || !fs) return 0;
+    GLuint prog = glCreateProgram();
+    glAttachShader(prog, vs);
+    glAttachShader(prog, fs);
+    glBindAttribLocation(prog, 0, "aPos");
+    glBindAttribLocation(prog, 1, "aUV");
+    glBindFragDataLocation(prog, 0, "oColor");
+    glLinkProgram(prog);
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+    GLint ok = 0;
+    glGetProgramiv(prog, GL_LINK_STATUS, &ok);
+    if (!ok) { glDeleteProgram(prog); return 0; }
+    return prog;
+}
+
+void gl_fallback_to_software() {
+    gl_mode = false; // sigue con la imagen normal (1x) por software
+    retro_game_geometry g = current_geometry();
+    env_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &g);
+}
+
+void gl_context_reset() {
+    gl_ready = false;
+    if (!gladLoadGLLoader(reinterpret_cast<GLADloadproc>(hw_render.get_proc_address))) {
+        log(RETRO_LOG_ERROR, "[melonDS] No se pudieron cargar las funciones de OpenGL%s\n", "");
+        gl_fallback_to_software();
+        return;
+    }
+    auto renderer = GLRenderer::New();
+    if (!renderer) {
+        log(RETRO_LOG_ERROR, "[melonDS] El renderizador OpenGL no pudo iniciarse: se usa el normal%s\n", "");
+        show_message("La resolución aumentada de DS no funciona con esta tarjeta gráfica.");
+        gl_fallback_to_software();
+        return;
+    }
+    gl_program = compile_program();
+    if (!gl_program) {
+        log(RETRO_LOG_ERROR, "[melonDS] No se pudo compilar el shader de salida%s\n", "");
+        gl_fallback_to_software();
+        return;
+    }
+    glGenVertexArrays(1, &gl_vao);
+    glGenBuffers(1, &gl_vbo);
+    glBindVertexArray(gl_vao);
+    glBindBuffer(GL_ARRAY_BUFFER, gl_vbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(float) * 4 * 6 * 2, nullptr, GL_STREAM_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), nullptr);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
+    glBindVertexArray(0);
+    renderer->SetRenderSettings(true, res_scale);
+    gl_renderer = renderer.get();
+    if (g_melon.nds) g_melon.nds->GPU.SetRenderer3D(std::move(renderer));
+    gl_ready = true;
+    log(RETRO_LOG_INFO, "[melonDS] Renderizador OpenGL a %s\n", (std::to_string(res_scale) + "x").c_str());
+}
+
+void gl_context_destroy() {
+    // Con el contexto todavía activo: se vuelve al renderizador por software y se liberan los objetos.
+    if (g_melon.nds && gl_renderer) g_melon.nds->GPU.SetRenderer3D(std::make_unique<SoftRenderer>());
+    gl_renderer = nullptr;
+    if (gl_program) glDeleteProgram(gl_program);
+    if (gl_vbo) glDeleteBuffers(1, &gl_vbo);
+    if (gl_vao) glDeleteVertexArrays(1, &gl_vao);
+    gl_program = gl_vbo = gl_vao = 0;
+    gl_ready = false;
+}
+
+// Rectángulo de color en coordenadas de la imagen (origen arriba a la izquierda).
+void gl_fill(int x, int y, int w, int h, int out_h, uint32_t color) {
+    glScissor(x, out_h - y - h, w, h);
+    glClearColor(((color >> 16) & 0xFF) / 255.0f, ((color >> 8) & 0xFF) / 255.0f, (color & 0xFF) / 255.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+}
+
+void gl_present(NDS& nds, const Arrangement& arr, const Placement& touch_area) {
+    const int s = res_scale;
+    const int out_w = int(arr.w) * s, out_h = int(arr.h) * s;
+    GLuint target = GLuint(hw_render.get_current_framebuffer());
+
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target);
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glViewport(0, 0, out_w, out_h);
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    glDisable(GL_BLEND);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_CULL_FACE);
+    glUseProgram(gl_program);
+    glUniform1i(glGetUniformLocation(gl_program, "uTex"), 0);
+    glActiveTexture(GL_TEXTURE0);
+    nds.GPU.GetRenderer3D().BindOutputTexture(nds.GPU.FrontBuffer);
+    glBindVertexArray(gl_vao);
+    glBindBuffer(GL_ARRAY_BUFFER, gl_vbo);
+
+    auto draw = [&](int screen, const Placement& p) { // screen: 0 = superior, 1 = inferior
+        if (!p.visible) return;
+        const float tex_h = float(kScreenH * 2 + 2);
+        float v0 = screen == 0 ? 0.0f : float(kScreenH + 2) / tex_h, v1 = v0 + float(kScreenH) / tex_h;
+        float x0 = 2.0f * p.x / arr.w - 1.0f, x1 = 2.0f * (p.x + int(kScreenW) * p.scale) / arr.w - 1.0f;
+        float y0 = 1.0f - 2.0f * p.y / arr.h, y1 = 1.0f - 2.0f * (p.y + int(kScreenH) * p.scale) / arr.h;
+        const float verts[6][4] = {{x0, y0, 0, v0}, {x1, y0, 1, v0}, {x0, y1, 0, v1},
+                                   {x1, y0, 1, v0}, {x1, y1, 1, v1}, {x0, y1, 0, v1}};
+        GLint filter = p.scale == 1 ? GL_NEAREST : GL_LINEAR;
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+        glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(verts), verts);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+    };
+    draw(swapped ? 1 : 0, arr.first);
+    draw(swapped ? 0 : 1, arr.second);
+    glBindVertexArray(0);
+    glUseProgram(0);
+
+    // Cursor del stick derecho: una cruz hecha con rectángulos.
+    if (stick_cursor.visible_frames > 0 && touch_area.visible) {
+        glBindFramebuffer(GL_FRAMEBUFFER, target);
+        glEnable(GL_SCISSOR_TEST);
+        int u = touch_area.scale * s; // tamaño de un píxel de la DS en la imagen
+        int cx = touch_area.x * s + int(stick_cursor.x) * u, cy = touch_area.y * s + int(stick_cursor.y) * u;
+        for (int pass = 0; pass < 2; ++pass) {
+            uint32_t color = pass == 0 ? 0x202020u : 0xFFFFFFu;
+            int r = pass == 0 ? u : 0; // borde oscuro alrededor
+            for (int side = -1; side <= 1; side += 2) {
+                int a = side < 0 ? cx - 5 * u : cx + 2 * u, b = side < 0 ? cy - 5 * u : cy + 2 * u;
+                gl_fill(a - r, cy - r, 4 * u + 2 * r, u + 2 * r, out_h, color);      // brazo horizontal
+                gl_fill(cx - r, b - r, u + 2 * r, 4 * u + 2 * r, out_h, color);      // brazo vertical
+            }
+        }
+        gl_fill(cx, cy, u, u, out_h, 0xFFFFFFu);
+        glDisable(GL_SCISSOR_TEST);
+    }
+    video_cb(RETRO_HW_FRAME_BUFFER_VALID, unsigned(out_w), unsigned(out_h), 0);
+}
+
 // Botones de la DS en el orden de su registro KEYINPUT (bit = 0 significa pulsado).
 const unsigned kKeyOrder[12] = {
     RETRO_DEVICE_ID_JOYPAD_A,     RETRO_DEVICE_ID_JOYPAD_B,    RETRO_DEVICE_ID_JOYPAD_SELECT,
@@ -259,6 +459,7 @@ RETRO_API void retro_set_environment(retro_environment_t cb) {
         {"melonds_swap", "Intercambiar pantallas; no|si"},
         {"melonds_bios", "BIOS y firmware; propias si están|siempre las libres"},
         {"melonds_consola", "Consola; DS|DSi (necesita tus archivos de DSi)"},
+        {"melonds_resolucion", "Resolución interna (DS); 1|2|3|4|5"},
         {"melonds_idioma", "Idioma de la consola (firmware generado); español|inglés|francés|alemán|italiano|japonés"},
         {nullptr, nullptr},
     };
@@ -346,6 +547,21 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
     if (!env_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &fmt)) return false;
     read_options();
 
+    // Resolución aumentada: se pide la GPU (OpenGL 3.2) solo si el usuario la quiere.
+    gl_mode = false;
+    res_scale = wanted_scale();
+    if (res_scale > 1) {
+        hw_render = retro_hw_render_callback{};
+        hw_render.context_type = RETRO_HW_CONTEXT_OPENGL_CORE;
+        hw_render.version_major = 3;
+        hw_render.version_minor = 2;
+        hw_render.bottom_left_origin = true;
+        hw_render.context_reset = gl_context_reset;
+        hw_render.context_destroy = gl_context_destroy;
+        gl_mode = env_cb(RETRO_ENVIRONMENT_SET_HW_RENDER, &hw_render);
+        if (!gl_mode) log(RETRO_LOG_WARN, "[melonDS] Sin OpenGL 3.2: se usa la resolución original%s\n", "");
+    }
+
     g_melon.system_dir = (fs::u8path(dir_from_env(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY)) / "melonDS").u8string();
     g_melon.save_dir = dir_from_env(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY);
     std::error_code ec;
@@ -353,7 +569,11 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
 
     fs::path rom_path = fs::u8path(game->path ? game->path : "juego.nds");
     g_melon.rom_name = rom_path.filename().u8string();
-    g_melon.save_path = (fs::u8path(g_melon.save_dir) / rom_path.stem()).u8string() + ".sav";
+    // Multijugador local: cada ventana es un jugador (1..4) con su propia partida.
+    int player = std::clamp(std::atoi(get_variable("maxds_jugador")), 1, LocalMP::kMaxPlayers);
+    std::string suffix = player > 1 ? " (jugador " + std::to_string(player) + ")" : "";
+    g_melon.save_path = (fs::u8path(g_melon.save_dir) / rom_path.stem()).u8string() + suffix + ".sav";
+    if (LocalMP::init(player)) log(RETRO_LOG_INFO, "[melonDS] Inalámbrico local: jugador %s\n", std::to_string(player).c_str());
 
     // ---- BIOS y firmware
     NDSArgs args{};
@@ -386,6 +606,17 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
         }
         args.Firmware = std::move(generated);
         log(RETRO_LOG_INFO, "[melonDS] Usando BIOS libres (FreeBIOS) y firmware generado (%s)\n", lang.c_str());
+    }
+    if (player > 1) { // otra dirección MAC para que las consolas se distingan (como hace melonDS)
+        auto& header = args.Firmware.GetHeader();
+        MacAddress mac = header.MacAddr;
+        mac[3] += player - 1;
+        mac[4] += (player - 1) * 0x44;
+        mac[5] += (player - 1) * 0x10;
+        mac[0] &= 0xFC;
+        header.MacAddr = mac;
+        header.UpdateChecksum();
+        args.Firmware.UpdateChecksums();
     }
     args.JIT = std::nullopt; // compilado sin JIT (Visual Studio)
     args.OutputSampleRate = kSampleRate;
@@ -445,6 +676,9 @@ RETRO_API bool retro_load_game_special(unsigned, const retro_game_info*, size_t)
 
 RETRO_API void retro_unload_game(void) {
     melon_flush_save(true);
+    gl_renderer = nullptr;
+    gl_mode = gl_ready = false;
+    LocalMP::shutdown();
     g_melon.nds.reset();
     close_microphone();
 }
@@ -499,6 +733,18 @@ RETRO_API void retro_run(void) {
     if (!touching) nds->ReleaseScreen();
 
     if (!g_melon.stopped) nds->RunFrame();
+
+    if (gl_mode) {
+        if (gl_ready) gl_present(*nds, arr, touch_area);
+        else video_cb(nullptr, arr.w * res_scale, arr.h * res_scale, 0); // repite la imagen anterior
+        int available = std::min(nds->SPU.GetOutputSize(), 4096);
+        if (available > 0) {
+            int got = nds->SPU.ReadOutput(audio_buffer, available);
+            if (got > 0) audio_batch_cb(audio_buffer, static_cast<size_t>(got));
+        }
+        melon_flush_save(false);
+        return;
+    }
 
     // Imagen: colocar las dos pantallas según la disposición elegida
     int front = nds->GPU.FrontBuffer;

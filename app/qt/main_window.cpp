@@ -1,4 +1,6 @@
 #include "tr.h"
+#include "archive.h"
+#include "discord.h"
 #include "main_window.h"
 #include "maxds_version.h"
 
@@ -60,7 +62,10 @@ const LayoutKeys kLayouts[] = {
     {"melonds_layout", {"vertical", "horizontal", "grande", "una"}, "melonds_swap", {"no", "si"}},
 };
 const char* kLayoutNames[4] = {N("Arriba y abajo"), N("Lado a lado"), N("Pantalla grande y pequeña"), N("Solo una pantalla")};
-const char* kResolutionKey = "citra_resolution_factor";
+// Resolución interna: la opción del núcleo que la tenga (3DS: Azahar; DS: la nuestra de melonDS).
+const char* res_key(const EmuSession& s) {
+    return s.has_option("melonds_resolucion") ? "melonds_resolucion" : "citra_resolution_factor";
+}
 const char* kApiKey = "citra_graphics_api"; // Auto | Vulkan | OpenGL | Software
 
 const LayoutKeys* layout_keys(const EmuSession& s) {
@@ -105,6 +110,8 @@ MainWindow::MainWindow(const LaunchOptions& options, QWidget* parent)
     stack_->addWidget(library_page_);
     stack_->addWidget(render_container_);
     setCentralWidget(stack_);
+    discord_ = new DiscordPresence(this);
+    discord_->set_enabled(settings_.value("discord/activo", true).toBool());
     build_menus();
 
     frame_timer_.setSingleShot(true);
@@ -159,7 +166,9 @@ bool MainWindow::init(QString& error) {
     }
     if (opts_.couch) set_couch_mode(true, false); // pruebas: sin guardarlo
     else if (opts_.frames <= 0 && settings_.value("sofa/activo", false).toBool()) set_couch_mode(true);
-    startup_update_check();
+    claim_player_number();
+    setWindowTitle(player_prefix() + "MaxDs+");
+    if (opts_.player == 1) startup_update_check(); // las ventanas de los demás jugadores no
     if (!opts_.games.isEmpty()) launch(opts_.games.front());
     else if (!opts_.forced_core.isEmpty()) launch(QString());
     else library_timer_.start(16);
@@ -257,6 +266,7 @@ void MainWindow::build_menus() {
     });
     system->addSeparator();
     act_cheats_ = add_action(system, T("&Trucos…"), QKeySequence("Ctrl+T"), &MainWindow::open_cheats);
+    add_action(system, T("Abrir otro &jugador (inalámbrico local de DS)…"), {}, &MainWindow::open_player_window);
     act_rewind_ = system->addAction(T("Activar &rebobinar (mantén R para usarlo)"));
     act_rewind_->setCheckable(true);
     act_rewind_->setChecked(settings_.value("rebobinar/activo", false).toBool());
@@ -319,7 +329,7 @@ void MainWindow::build_menus() {
         QString api = settings_.value(QString("opciones_Azahar/") + kApiKey, "OpenGL").toString();
         for (QAction* a : api_group_->actions()) a->setChecked(a->text() == api || (a->text() == "OpenGL" && api != "Vulkan"));
     }
-    resolution_menu_ = view->addMenu(T("&Resolución interna (3DS)"));
+    resolution_menu_ = view->addMenu(T("&Resolución interna"));
     resolution_group_ = new QActionGroup(this);
     for (int f = 1; f <= 5; ++f) {
         QAction* a = resolution_menu_->addAction(QString("×%1  (%2×%3)").arg(f).arg(400 * f).arg(240 * f));
@@ -365,6 +375,25 @@ void MainWindow::build_menus() {
     }
     config->addSeparator();
     act_core_options_ = add_action(config, T("&Opciones del núcleo…"), {}, &MainWindow::open_core_options);
+    QAction* discord = config->addAction(T("Mostrar en &Discord a qué juegas"));
+    discord->setCheckable(true);
+    discord->setChecked(settings_.value("discord/activo", true).toBool());
+    connect(discord, &QAction::toggled, this, [this](bool on) {
+        settings_.setValue("discord/activo", on);
+        discord_->set_enabled(on);
+    });
+    QAction* auto_covers = config->addAction(T("Descargar &portadas automáticamente"));
+    auto_covers->setCheckable(true);
+    auto_covers->setChecked(auto_covers_enabled());
+    connect(auto_covers, &QAction::toggled, this, [this](bool on) {
+        settings_.setValue("portadas/automaticas", on);
+        if (on) {
+            settings_.remove("portadas/no_encontradas");
+            if (!session_.active()) refresh_library();
+        } else {
+            cover_queue_.clear();
+        }
+    });
     build_language_menu(config);
 
     // ---- Ayuda
@@ -389,10 +418,13 @@ const MainWindow::RomCache& MainWindow::rom_data(const QString& path) {
     e.size = fi.size();
     e.modified = fi.lastModified();
     RomInfo info;
-    if (read_rom_info(path.toStdString(), info)) {
+    if (Archive::is_archive(path)) read_archive_info(path, info);
+    else read_rom_info(path.toStdString(), info);
+    if (!info.title.empty() || !info.game_code.empty()) {
         e.title = QString::fromStdString(info.title);
         e.subtitle = QString::fromStdString(info.subtitle);
         e.publisher = QString::fromStdString(info.publisher);
+        e.code = QString::fromStdString(info.game_code);
         if (info.icon_w > 0)
             e.icon = QImage(reinterpret_cast<const uchar*>(info.icon_argb.data()), info.icon_w, info.icon_h,
                             QImage::Format_ARGB32).copy();
@@ -464,8 +496,12 @@ QString MainWindow::display_title(const QString& path) {
 
 void MainWindow::refresh_library() {
     QString folder = games_folder();
-    games_ = scan_games(folder.toStdString(), cores_);
+    games_ = scan_games(folder.toStdString(), cores_, [this](const std::string& p) {
+        QString path = QString::fromStdString(p);
+        return Archive::is_archive(path) ? core_index(path) : -1;
+    });
     QList<LibraryGame> list;
+    QList<QString> without_cover;
     for (const auto& g : games_) {
         LibraryGame lg;
         lg.path = QString::fromStdString(g.path);
@@ -477,12 +513,14 @@ void MainWindow::refresh_library() {
         lg.icon = e.icon;
         QString cover = cover_path(lg.path);
         if (!cover.isEmpty()) lg.cover = QImage(cover);
+        else without_cover << lg.path;
         QString key = game_key(lg.path);
         lg.seconds = settings_.value(key + "/segundos", 0).toLongLong();
         lg.last_played = settings_.value(key + "/ultima").toDateTime();
         list << lg;
     }
     library_page_->set_games(list, folder);
+    queue_auto_covers(without_cover);
     if (library_page_->selected_path().isEmpty() || first_refresh_) {
         library_page_->select(settings_.value("ultimo_juego").toString());
         first_refresh_ = false;
@@ -502,6 +540,7 @@ void MainWindow::set_cover(const QString& game) {
     QDir().mkpath(covers_dir());
     QString stem = QFileInfo(game).completeBaseName();
     for (const char* ext : {".jpg", ".jpeg"}) QFile::remove(covers_dir() + QDir::separator() + stem + ext);
+    settings_.remove(game_key(game) + "/sin_portada");
     if (!img.save(covers_dir() + QDir::separator() + stem + ".png")) {
         QMessageBox::warning(this, T("Portada"), T("No se pudo guardar la portada en ") + covers_dir());
         return;
@@ -514,6 +553,7 @@ void MainWindow::remove_cover(const QString& game) {
     // Solo se borra la copia que guardamos en la carpeta portadas, nunca la imagen original.
     QString stem = QFileInfo(game).completeBaseName();
     for (const char* ext : {".png", ".jpg", ".jpeg"}) QFile::remove(covers_dir() + QDir::separator() + stem + ext);
+    settings_.setValue(game_key(game) + "/sin_portada", true); // que no se vuelva a descargar sola
     refresh_library();
     library_page_->select(game);
 }
@@ -567,6 +607,8 @@ void MainWindow::open_game_dialog() {
     }
     QStringList all;
     for (const auto& c : cores_) for (const auto& e : c.extensions) all << "*." + QString::fromStdString(e);
+    all << Archive::patterns();
+    patterns << QString(T("Juegos comprimidos (%1)")).arg(Archive::patterns().join(' '));
     patterns.prepend(QString(T("Todos los juegos (%1)")).arg(all.join(' ')));
     QString path = QFileDialog::getOpenFileName(this, T("Abrir juego"), games_folder(), patterns.join(";;"));
     if (!path.isEmpty()) launch(path);
@@ -576,7 +618,7 @@ bool MainWindow::launch(const QString& path) {
     QString native = QDir::toNativeSeparators(path);
     std::string core_path = opts_.forced_core.toStdString(), console, core_name;
     if (core_path.empty()) {
-        int idx = core_for_file(cores_, native.toStdString());
+        int idx = core_index(native);
         if (idx < 0) {
             QString msg = QString(T("No hay ningún núcleo para los archivos .%1")).arg(QFileInfo(path).suffix());
             std::fprintf(stderr, "%s\n", msg.toUtf8().constData());
@@ -595,11 +637,27 @@ bool MainWindow::launch(const QString& path) {
     render_->make_current();
     std::printf("Abriendo: %s\n", native.isEmpty() ? "(sin juego)" : native.toUtf8().constData());
     std::string error;
+    QString load_path = native; // lo que abre el núcleo: el juego, o su copia descomprimida
+    if (Archive::is_archive(native)) {
+        QString archive_error;
+        load_path = prepare_archive(native, archive_error);
+        if (load_path.isEmpty()) {
+            back_to_library();
+            if (!archive_error.isEmpty()) {
+                std::fprintf(stderr, "Error: %s\n", archive_error.toUtf8().constData());
+                if (opts_.frames <= 0)
+                    QMessageBox::warning(this, T("Abrir juego"), QString(T("No se pudo abrir %1:\n%2")).arg(QFileInfo(path).fileName(), archive_error));
+            }
+            return false;
+        }
+        render_->make_current();
+    }
     current_game_ = native;
     auto core_options = effective_options(core_name);
+    ds_res_at_launch_ = core_options.count("melonds_resolucion") ? std::atoi(core_options["melonds_resolucion"].c_str()) : 1;
     add_launch_extras(core_name, core_options);
     if (!opts_.graphics_api.isEmpty()) core_options[kApiKey] = opts_.graphics_api.toStdString(); // pruebas
-    if (!session_.start(core_path, native.toStdString(), console, core_options, error)) {
+    if (!session_.start(core_path, load_path.toStdString(), console, core_options, error)) {
         QString msg = QString(T("No se pudo abrir %1:\n%2")).arg(QFileInfo(path).fileName(), QString::fromStdString(error));
         std::fprintf(stderr, "Error: %s\n", error.c_str());
         back_to_library();
@@ -610,12 +668,17 @@ bool MainWindow::launch(const QString& path) {
     paused_ = false;
     act_pause_->setChecked(false);
     if (!native.isEmpty()) {
-        settings_.setValue("ultimo_juego", native);
-        add_recent(native);
+        if (opts_.player == 1) {
+            settings_.setValue("ultimo_juego", native);
+            add_recent(native);
+        }
     }
     playing_title_ = native.isEmpty() ? QString::fromStdString(session_.game_title()) : display_title(native);
-    setWindowTitle(QString(T("%1 (%2) - MaxDs+")).arg(playing_title_, QString::fromStdString(session_.console())));
+    setWindowTitle(player_prefix() + QString(T("%1 (%2) - MaxDs+")).arg(playing_title_, QString::fromStdString(session_.console())));
     start_play_time(native);
+    if (opts_.frames <= 0 && opts_.player == 1)
+        discord_->set_playing(playing_title_, QString::fromStdString(session_.console()),
+                              settings_.value(game_key(native) + "/portada_url").toString());
     apply_cheats();
     after_launch_extras();
     apply_split();
@@ -645,8 +708,9 @@ void MainWindow::back_to_library() {
     session_.video.set_overlay_centered(false);
     message_.clear();
     current_game_.clear();
+    if (discord_) discord_->clear();
     stack_->setCurrentWidget(library_page_);
-    setWindowTitle(QString("MaxDs+"));
+    setWindowTitle(player_prefix() + "MaxDs+");
     if (!isFullScreen() && !isMaximized()) resize(kLibraryWidth, kLibraryHeight);
     refresh_library();
     update_actions();
@@ -804,7 +868,7 @@ void MainWindow::tick() {
     qint64 now = clock_.nsecsElapsed();
     if (now - fps_timer_ns_ >= 1000000000LL) {
         double fps = fps_count_ * 1e9 / double(now - fps_timer_ns_);
-        setWindowTitle(QString(T("%1 (%2) - %3 fps - MaxDs+"))
+        setWindowTitle(player_prefix() + QString(T("%1 (%2) - %3 fps - MaxDs+"))
                            .arg(playing_title_, QString::fromStdString(session_.console()))
                            .arg(fps, 0, 'f', 1));
         fps_timer_ns_ = now;
@@ -990,7 +1054,7 @@ void MainWindow::fit_window(int scale) {
 
     // Tamaño "nativo" de la consola (en 3DS la resolución interna agranda la imagen).
     int native_h = int(g.base_height);
-    if (session_.has_option(kResolutionKey)) native_h /= std::max(1, std::atoi(session_.option(kResolutionKey).c_str()));
+    if (session_.has_option(res_key(session_))) native_h /= std::max(1, current_res_factor());
     if (split) native_h /= 2;
 
     QRect avail = screen() ? screen()->availableGeometry() : QRect(0, 0, 1920, 1040);
@@ -1032,8 +1096,8 @@ void MainWindow::apply_split() {
             } else {
                 const retro_game_geometry& g = session_.video.geometry();
                 int h = g.base_height ? int(g.base_height) / 2 : 240;
-                if (session_.has_option(kResolutionKey))
-                    h /= std::max(1, std::atoi(session_.option(kResolutionKey).c_str()));
+                if (session_.has_option(res_key(session_)))
+                    h /= std::max(1, current_res_factor());
                 QRect me = frameGeometry();
                 bottom_->setGeometry(me.right() + 12, me.top() + 40, h * 2 * 4 / 3, h * 2);
             }
@@ -1082,10 +1146,24 @@ void MainWindow::toggle_swap() {
     show_message(swapped ? T("Pantallas en su orden normal") : T("Pantallas intercambiadas"));
 }
 
+// Escala con la que sale la imagen ahora mismo (1 si el núcleo no tiene resolución interna).
+int MainWindow::current_res_factor() const {
+    if (!session_.active() || !session_.has_option(res_key(session_))) return 1;
+    if (session_.core_name() == "melonDS" && ds_res_at_launch_ <= 1) return 1; // DS sin reabrir: imagen normal
+    return std::max(1, std::atoi(session_.option(res_key(session_)).c_str()));
+}
+
 void MainWindow::set_resolution(int factor) {
-    if (!session_.has_option(kResolutionKey)) return;
-    session_.set_option(kResolutionKey, std::to_string(factor));
-    store_option(kResolutionKey, std::to_string(factor));
+    if (!session_.has_option(res_key(session_))) return;
+    if (session_.core_name() == "melonDS" && ds_res_at_launch_ <= 1 && factor > 1) {
+        // En DS la resolución aumentada usa otro renderizador: hay que volver a abrir el juego.
+        store_option(res_key(session_), std::to_string(factor));
+        if (!reopen_game(QString(T("La resolución ×%1 de DS se aplica al volver a abrir el juego.")).arg(factor)))
+            sync_view_menu();
+        return;
+    }
+    session_.set_option(res_key(session_), std::to_string(factor));
+    store_option(res_key(session_), std::to_string(factor));
     session_.video.set_native_scale(factor);
     show_message(QString(T("Resolución interna ×%1")).arg(factor));
 }
@@ -1207,10 +1285,15 @@ void MainWindow::sync_view_menu() {
     act_split_->setEnabled(keys != nullptr);
     act_swap_->setChecked(keys && session_.option(keys->swap_key) == keys->swap_values[1]);
 
-    bool has_res = session_.active() && session_.has_option(kResolutionKey);
+    bool has_res = session_.active() && session_.has_option(res_key(session_));
     resolution_menu_->setEnabled(has_res);
-    int factor = has_res ? std::atoi(session_.option(kResolutionKey).c_str()) : 0;
-    for (int i = 0; i < resolution_actions_.size(); ++i) resolution_actions_[i]->setChecked(factor == i + 1);
+    int factor = has_res ? current_res_factor() : 0;
+    bool ds = has_res && session_.core_name() == "melonDS";
+    for (int i = 0; i < resolution_actions_.size(); ++i) {
+        resolution_actions_[i]->setChecked(factor == i + 1);
+        int f = i + 1;
+        resolution_actions_[i]->setText(QString("×%1  (%2×%3)").arg(f).arg((ds ? 256 : 400) * f).arg((ds ? 192 : 240) * f));
+    }
     session_.video.set_native_scale(has_res ? factor : 1);
 }
 

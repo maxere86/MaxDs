@@ -18,7 +18,8 @@ de tus propios juegos y consolas.
 
 ## Funciones
 
-- **Biblioteca** con portadas, pestañas DS / 3DS / ★ Favoritos, búsqueda (Ctrl+F) y tiempo jugado.
+- **Biblioteca** con portadas (se descargan solas de [GameTDB](https://www.gametdb.com/)), pestañas DS / 3DS / ★ Favoritos, búsqueda (Ctrl+F) y tiempo jugado.
+- **Juegos comprimidos**: .zip, .7z y .rar (y los .zcci / .zcxi de 3DS).
 - **Estados guardados** en 10 ranuras, **rebobinar** (opcional) y avance rápido.
 - **Mando** (XInput / SDL) con botones configurables:
   - el stick derecho mueve un cursor por la pantalla táctil;
@@ -29,10 +30,13 @@ de tus propios juegos y consolas.
   - texturas HD, instalación de actualizaciones y DLC (.cia) y amiibo;
   - giroscopio: con los sensores del mando o con clic derecho y arrastrar.
 - **DS**:
+  - resolución aumentada (2x a 5x) del 3D con el renderizador OpenGL de melonDS;
+  - **inalámbrico local**: abre otra ventana como jugador 2 (Sistema → Abrir otro jugador) para jugar o intercambiar entre dos partidas;
   - modo DSi, ranura GBA (Pokémon, etc.) y micrófono (real, o mantener M para soplar).
 - **Trucos**: Action Replay (DS) y Gateway (3DS).
 - **Ajustes propios por juego** y **copias de seguridad** automáticas de las partidas.
 - **Capturas** (F12) y **vídeo MP4 con sonido** (Mayús+F12).
+- **Estado en Discord**: muestra a qué juegas, con la portada.
 - **Idiomas**: español e inglés (Config → Idioma). Para añadir otro, mira [idiomas/](idiomas).
 - **Se actualiza solo**: al abrirlo avisa si hay una versión nueva y la instala sin tocar tus partidas.
 

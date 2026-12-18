@@ -41,7 +41,7 @@ namespace {
 // Carpetas y archivos del usuario que una actualización nunca toca.
 bool is_user_data(const QString& rel) {
     static const QStringList folders = {"saves", "states", "portadas", "trucos", "system", "respaldos",
-                                        "capturas", "texturas", "version_anterior", "actualizacion"};
+                                        "capturas", "texturas", "version_anterior", "actualizacion", "cache"};
     QString first = rel.section('/', 0, 0).toLower();
     if (rel.contains('/') && folders.contains(first)) return true;
     QString lower = rel.toLower();

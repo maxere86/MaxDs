@@ -1,6 +1,7 @@
 // Núcleos disponibles y juegos de la carpeta del usuario.
 #pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -25,7 +26,10 @@ struct GameEntry {
 };
 
 // Busca juegos (hasta 3 niveles de subcarpetas) ordenados por título.
-std::vector<GameEntry> scan_games(const std::string& folder, const std::vector<CoreInfo>& cores);
+// `other` (opcional) decide el núcleo de los archivos que ninguno acepta por extensión
+// (juegos comprimidos); devuelve -1 para no incluirlos.
+std::vector<GameEntry> scan_games(const std::string& folder, const std::vector<CoreInfo>& cores,
+                                  const std::function<int(const std::string&)>& other = {});
 
 // "Pokemon_Edicion_Platino-.nds" -> "Pokemon Edicion Platino"
 std::string title_from_path(const std::string& path);

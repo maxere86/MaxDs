@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 # La versión de MaxDs+: súbela antes de publicar (scripts/publicar.ps1 lo comprueba).
-project(Emulador VERSION 1.2.0 LANGUAGES C CXX)
+project(Emulador VERSION 1.3.0 LANGUAGES C CXX)
+# Aplicación "MaxDs+" en discord.com/developers (para el estado en Discord; vacío = desactivado).
+set(MAXDS_DISCORD_ID "" CACHE STRING "Application ID de Discord")
 configure_file(cmake/maxds_version.h.in "${CMAKE_BINARY_DIR}/generated/maxds_version.h" @ONLY)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -63,6 +65,11 @@ add_executable(emulador WIN32
     app/qt/main_window_couch.cpp
     app/qt/main_window_media.cpp
     app/qt/main_window_update.cpp
+    app/qt/main_window_covers.cpp
+    app/qt/main_window_archive.cpp
+    app/qt/archive.cpp
+    app/qt/main_window_multi.cpp
+    app/qt/discord.cpp
     app/recorder.cpp
     app/qt/library_page.h
     app/rom_info.cpp
@@ -127,17 +134,23 @@ if (BUILD_MELONDS)
         set(MELONDS_SOURCE_DIR "${melonds_SOURCE_DIR}")
     endif()
 
-    # Solo el núcleo (src/), sin la interfaz Qt, sin JIT (usa ensamblador de GNU),
-    # sin OpenGL ni depurador GDB.
+    # Solo el núcleo (src/), sin la interfaz Qt, sin JIT (usa ensamblador de GNU) ni depurador GDB.
+    # Con el renderizador OpenGL, para la resolución aumentada.
+    include(cmake/melonds_gl_msvc.cmake)
     list(APPEND CMAKE_MODULE_PATH "${MELONDS_SOURCE_DIR}/cmake")
     set(ENABLE_JIT OFF)
     set(ENABLE_JIT_PROFILING OFF)
-    set(ENABLE_OGLRENDERER OFF)
+    set(ENABLE_OGLRENDERER ON)
     set(ENABLE_GDBSTUB OFF)
     set(DIRENT_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/cores/melonds_libretro/compat" CACHE PATH "" FORCE)
     add_subdirectory("${MELONDS_SOURCE_DIR}/src" melonds EXCLUDE_FROM_ALL)
     # melonDS usa inicializadores designados: con Visual Studio hace falta C++20.
     set_target_properties(core PROPERTIES CXX_STANDARD 20)
+    target_sources(core PRIVATE "${MELONDS_SOURCE_DIR}/src/frontend/glad/glad.c")
+    # El renderizador "compute" (OpenGL 4.3) no se usa y no compila con Visual Studio.
+    set_source_files_properties("${MELONDS_SOURCE_DIR}/src/GPU3D_Compute.cpp" TARGET_DIRECTORY core
+                                PROPERTIES HEADER_FILE_ONLY TRUE)
+    target_compile_definitions(core PUBLIC "MELONDS_GL_HEADER=\"frontend/glad/glad.h\"")
     if (MSVC)
         target_compile_options(core PRIVATE
             "/FI${CMAKE_CURRENT_SOURCE_DIR}/cores/melonds_libretro/compat/msvc_compat.h"
@@ -149,6 +162,7 @@ if (BUILD_MELONDS)
     add_library(melonds_libretro SHARED
         cores/melonds_libretro/libretro.cpp
         cores/melonds_libretro/platform.cpp
+        cores/melonds_libretro/local_mp.cpp
     )
     target_include_directories(melonds_libretro PRIVATE external/libretro cores/melonds_libretro)
     target_link_libraries(melonds_libretro PRIVATE core)

@@ -47,6 +47,7 @@ bool parse_args(const QStringList& args, LaunchOptions& opt) {
         if (a == "--frames" && has_next)          opt.frames = args[++i].toLong();
         else if (a == "--screenshot" && has_next) opt.screenshot = args[++i];
         else if (a == "--carpeta" && has_next)    opt.folder = args[++i];
+        else if (a == "--jugador" && has_next)    opt.player = qBound(1, args[++i].toInt(), 4);
         else if (a == "--guardar-en" && has_next) opt.save_at = args[++i].toLong();
         else if (a == "--cargar-en" && has_next)  opt.load_at = args[++i].toLong();
         else if (a == "--rebobinar-en" && has_next) opt.rewind_at = args[++i].toLong();

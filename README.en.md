@@ -18,7 +18,8 @@ copies of your own games and consoles.
 
 ## Features
 
-- **Library** with covers, DS / 3DS / ★ Favorites tabs, search (Ctrl+F) and play time.
+- **Library** with covers (downloaded automatically from [GameTDB](https://www.gametdb.com/)), DS / 3DS / ★ Favorites tabs, search (Ctrl+F) and play time.
+- **Compressed games**: .zip, .7z and .rar (and 3DS .zcci / .zcxi).
 - **Save states** in 10 slots, **rewind** (optional) and fast forward.
 - **Controller** (XInput / SDL) with configurable buttons:
   - the right stick moves a cursor over the touch screen;
@@ -29,10 +30,13 @@ copies of your own games and consoles.
   - HD textures, installing updates and DLC (.cia) and amiibo;
   - gyroscope: with the controller's sensors or with right click and drag.
 - **DS**:
+  - upscaled 3D (2x to 5x) with the melonDS OpenGL renderer;
+  - **local wireless**: open another window as player 2 (System → Open another player) to play or trade between two saves;
   - DSi mode, GBA slot (Pokémon, etc.) and microphone (real, or hold M to blow).
 - **Cheats**: Action Replay (DS) and Gateway (3DS).
 - **Per-game settings** and automatic **backups** of your save files.
 - **Screenshots** (F12) and **MP4 video with sound** (Shift+F12).
+- **Discord status**: shows what you are playing, with the cover.
 - **Languages**: Spanish and English (Settings → Language).
 - **Updates itself**: when it opens it tells you about a new version and installs it without touching your saves.
 

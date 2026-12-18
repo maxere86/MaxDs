@@ -53,6 +53,9 @@ Stick der. →	Right stick →
 Stick der. ↑	Right stick ↑
 Stick der. ↓	Right stick ↓
 Eje %1%2	Axis %1%2
+no se pudo ejecutar tar.exe de Windows	could not run Windows' tar.exe
+no se pudo descomprimir %1 (tar %2)	could not unpack %1 (tar %2)
+no se pudo guardar el juego descomprimido en 	could not save the unpacked game to 
 El código está vacío.	The code is empty.
 «%1» no es válido: cada parte debe tener 8 cifras hexadecimales (0-9, A-F).	"%1" is not valid: each part must have 8 hexadecimal digits (0-9, A-F).
 Falta la segunda mitad de la última línea (van de dos en dos).	The second half of the last line is missing (they go in pairs).
@@ -203,6 +206,7 @@ Ranura anterior	Previous slot
 &Reiniciar	&Reset
 &Avance rápido (o mantén Tab)	&Fast forward (or hold Tab)
 &Trucos…	&Cheats…
+Abrir otro &jugador (inalámbrico local de DS)…	Open another &player (DS local wireless)…
 Activar &rebobinar (mantén R para usarlo)	Enable &rewind (hold R to use it)
 Rebobinar activado	Rewind enabled
 Rebobinar desactivado	Rewind disabled
@@ -216,7 +220,7 @@ Pantalla inferior en otra &ventana	Bottom screen in a separate &window
 &Motor gráfico (3DS)	&Graphics backend (3DS)
 Motor gráfico: %1 (se usará al volver a abrir el juego)	Graphics backend: %1 (used the next time you open the game)
 Motor gráfico de 3DS: %1	3DS graphics backend: %1
-&Resolución interna (3DS)	Internal &resolution (3DS)
+&Resolución interna	Internal &resolution
 &Filtro de imagen	Image &filter
 Píxeles nítidos (recomendado)	Sharp pixels (recommended)
 Suave	Smooth
@@ -231,6 +235,8 @@ A&udio…	A&udio…
 &Carpetas…	&Folders…
 &DS (BIOS e idioma)…	&DS (BIOS and language)…
 &Opciones del núcleo…	Core &options…
+Mostrar en &Discord a qué juegas	Show what you play on &Discord
+Descargar &portadas automáticamente	Download &covers automatically
 Ay&uda	&Help
 &Teclas y controles	&Keys and controls
 &Acerca de	&About
@@ -246,6 +252,7 @@ No se pudo leer esa imagen.	That image could not be read.
 No se pudo guardar la portada en 	Could not save the cover to 
 Carpeta de juegos	Games folder
 Juegos de %1 (%2)	%1 games (%2)
+Juegos comprimidos (%1)	Compressed games (%1)
 Todos los juegos (%1)	All games (%1)
 Abrir juego	Open game
 No hay ningún núcleo para los archivos .%1	There is no core for .%1 files
@@ -266,6 +273,7 @@ Las dos pantallas en esta ventana	Both screens in this window
 Pantallas: %1	Screens: %1
 Pantallas en su orden normal	Screens in their normal order
 Pantallas intercambiadas	Screens swapped
+La resolución ×%1 de DS se aplica al volver a abrir el juego.	The ×%1 DS resolution applies when the game is reopened.
 Resolución interna ×%1	Internal resolution ×%1
 Filtro: 	Filter: 
 Opciones de %1 (%2)	%1 options (%2)
@@ -286,6 +294,8 @@ No incluye juegos, BIOS ni claves: usa los tuyos.	It doesn't include games, BIOS
 En pausa  ·  Ctrl+P para seguir	Paused  ·  Ctrl+P to resume
 Algunos cambios se aplicarán al volver a abrir el juego	Some changes will apply when you reopen the game
 Configuración guardada	Settings saved
+dentro no hay ningún juego de DS ni de 3DS	there is no DS or 3DS game inside
+Descomprimiendo %1…	Unpacking %1…
 Una encima de otra	One above the other
 Una al lado de otra	Side by side
 Grande + pequeña	Large + small
@@ -411,6 +421,16 @@ Vídeo guardado en la carpeta «capturas»	Video saved in the "capturas" folder
 &Grabar vídeo	&Record video
 Captura de &pantalla	&Screenshot
 Abrir la carpeta de &capturas	Open the &screenshots folder
+Jugador %1 · 	Player %1 · 
+Inalámbrico local	Local wireless
+Ya hay 4 jugadores abiertos.	There are already 4 players open.
+Se abrirá otra ventana de MaxDs+ como <b>jugador %1</b>.	Another MaxDs+ window will open as <b>player %1</b>.
+Las dos consolas se conectan como si estuvieran una al lado de la otra: en cada juego entra en el modo inalámbrico o de juego local (por ejemplo, el Salón Unión del Centro Pokémon).\n\nCada jugador usa su propia partida: la del jugador %1 se guarda como «… (jugador %1).sav». Puedes copiar ahí otra partida con Archivo → Partida guardada → Importar partida.	The two consoles connect as if they were next to each other: in each game, enter the wireless or local play mode (for example, the Union Room in the Pokémon Center).\n\nEach player has their own save: player %1's is stored as "… (jugador %1).sav". You can copy another save there with File → Save file → Import save.
+Mismo juego	Same game
+Elegir juego…	Choose game…
+Juego del otro jugador	Other player's game
+Juegos de DS (%1)	DS games (%1)
+No se pudo abrir la otra ventana.	Could not open the other window.
 &Idioma / Language	&Idioma / Language
 Idioma / Language	Idioma / Language
 El idioma cambiará al volver a abrir MaxDs+.\nThe language will change when MaxDs+ restarts.\n\n¿Reiniciar ahora? / Restart now?	El idioma cambiará al volver a abrir MaxDs+.\nThe language will change when MaxDs+ restarts.\n\n¿Reiniciar ahora? / Restart now?

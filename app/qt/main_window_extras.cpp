@@ -248,6 +248,7 @@ void MainWindow::add_launch_extras(const std::string& core_name, std::map<std::s
         QString gba = settings_.value(game_key(current_game_) + "/gba").toString();
         if (!opts_.gba.isEmpty()) gba = opts_.gba; // pruebas
         if (!gba.isEmpty() && QFileInfo::exists(gba)) options[kGbaVar] = QDir::toNativeSeparators(gba).toUtf8().toStdString();
+        options["maxds_jugador"] = std::to_string(opts_.player); // multijugador local: su partida y su MAC
     }
 }
 
@@ -408,7 +409,7 @@ void MainWindow::set_custom_textures(bool on) {
 
 QString MainWindow::textures_folder() const {
     RomInfo info;
-    read_rom_info(QDir::toNativeSeparators(current_game_).toUtf8().toStdString(), info);
+    read_rom_info(session_.game_path(), info); // el juego cargado (descomprimido si venía en .zip)
     QString root = QString::fromStdString(session_.save_dir) + "Azahar/load/textures/";
     return info.title_id ? root + hex_id(info.title_id, 16).toUpper() : root;
 }
@@ -425,9 +426,11 @@ void MainWindow::open_textures_folder() {
 
 QString MainWindow::save_location() const {
     QString saves = QString::fromStdString(session_.save_dir);
-    if (session_.core_name() == "melonDS") return saves + QFileInfo(current_game_).completeBaseName() + ".sav";
+    if (session_.core_name() == "melonDS")
+        return saves + QFileInfo(current_game_).completeBaseName() +
+               (opts_.player > 1 ? QString(" (jugador %1)").arg(opts_.player) : QString()) + ".sav";
     RomInfo info;
-    read_rom_info(QDir::toNativeSeparators(current_game_).toUtf8().toStdString(), info);
+    read_rom_info(session_.game_path(), info); // el juego cargado (descomprimido si venía en .zip)
     if (!info.title_id) return {};
     const QString zeros(32, '0');
     return saves + "Azahar/sdmc/Nintendo 3DS/" + zeros + "/" + zeros + "/title/" +
