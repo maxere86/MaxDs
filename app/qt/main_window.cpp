@@ -194,6 +194,8 @@ void MainWindow::build_library_page() {
     connect(library_page_, &LibraryPage::open_folder_requested, this, [](const QString& p) {
         QProcess::startDetached("explorer.exe", {"/select,", QDir::toNativeSeparators(p)});
     });
+    // En cola: el menú ya está cerrado cuando se abre el juego o un diálogo.
+    connect(library_page_, &LibraryPage::game_action_requested, this, &MainWindow::run_game_action, Qt::QueuedConnection);
 }
 QAction* MainWindow::add_action(QMenu* menu, const QString& text, const QKeySequence& key, void (MainWindow::*slot)()) {
     QAction* a = menu->addAction(text);
@@ -212,6 +214,10 @@ void MainWindow::build_menus() {
     recent_menu_ = file->addMenu(T("Juegos &recientes"));
     file->addSeparator();
     add_action(file, T("Elegir &carpeta de juegos…"), {}, &MainWindow::choose_folder);
+    connect(file->addAction(T("Recuperar juegos quitados de la biblioteca")), &QAction::triggered, this, [this] {
+        settings_.remove("biblioteca/ocultos");
+        if (!session_.active()) refresh_library();
+    });
     act_close_ = add_action(file, T("&Volver a la biblioteca"), QKeySequence("Ctrl+W"), &MainWindow::back_to_library);
     file->addSeparator();
     act_save_ = add_action(file, T("&Guardar estado (ranura actual)"), QKeySequence("F5"), &MainWindow::save_state);
@@ -502,7 +508,9 @@ void MainWindow::refresh_library() {
     });
     QList<LibraryGame> list;
     QList<QString> without_cover;
+    const QStringList hidden = settings_.value("biblioteca/ocultos").toStringList(); // "Quitar de la biblioteca"
     for (const auto& g : games_) {
+        if (hidden.contains(game_key(QString::fromStdString(g.path)))) continue;
         LibraryGame lg;
         lg.path = QString::fromStdString(g.path);
         lg.console = g.core >= 0 ? QString::fromStdString(cores_[g.core].console) : "?";

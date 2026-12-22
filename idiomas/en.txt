@@ -475,3 +475,20 @@ Vulkan no está instalado (falta vulkan-1.dll; actualiza el controlador de la ta
 el controlador solo tiene Vulkan 1.0	the driver only has Vulkan 1.0
 el núcleo no pudo crear el dispositivo Vulkan	the core could not create the Vulkan device
 no hay memoria de vídeo compatible	there is no compatible video memory
+Ajustes de este juego…	Settings for this game…
+Trucos…	Cheats…
+Abrir carpeta	Open folder
+Del juego	Game folder
+De las partidas	Saves
+De las copias de seguridad	Backups
+Actualizaciones y DLC	Updates and DLC
+Instalar .cia…	Install .cia…
+Crear acceso directo en el escritorio	Create desktop shortcut
+Copiar ID del juego	Copy game ID
+Quitar de la biblioteca	Remove from library
+Recuperar juegos quitados de la biblioteca	Restore games removed from the library
+Este juego no trae un identificador.	This game has no ID.
+ID copiado: 	ID copied: 
+El juego dejará de aparecer en la biblioteca. No se borra ningún archivo ni partida.\n\n¿Continuar?	The game will no longer appear in the library. No files or saves are deleted.\n\nContinue?
+Acceso directo creado en el escritorio.	Desktop shortcut created.
+No se pudo crear el acceso directo.	The shortcut could not be created.

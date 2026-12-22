@@ -43,6 +43,9 @@ QString played_text(qint64 seconds);       // "3 h 12 min" / "Sin jugar"
 QString last_played_text(const QDateTime& when);
 } // namespace Theme
 
+// Opciones del menú de un juego que resuelve la ventana principal.
+enum class GameAction { Settings, Cheats, InstallCia, OpenSaves, OpenBackups, Shortcut, CopyId, Remove };
+
 class LibraryPage : public QWidget {
     Q_OBJECT
 public:
@@ -69,6 +72,7 @@ signals:
     void set_cover_requested(const QString& path);
     void remove_cover_requested(const QString& path);
     void open_folder_requested(const QString& path);
+    void game_action_requested(const QString& path, GameAction action);
 
 protected:
     bool eventFilter(QObject* obj, QEvent* e) override;
@@ -78,6 +82,7 @@ private:
     void update_hero();
     void update_count();
     QMenu* game_menu(const QString& path);
+    void fill_game_menu(QMenu* menu, const QString& path);
 
     QSettings& settings_;
     QStandardItemModel* model_ = nullptr;

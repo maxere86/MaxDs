@@ -1,5 +1,13 @@
 // Extras de la ventana principal: micrófono, ranura GBA, instalar .cia, amiibo, 3D estereoscópico,
 // texturas HD, ajustes propios de cada juego y gestión de partidas (copias, importar, exportar).
+#ifdef _WIN32
+#include <windows.h>
+#include <shlobj.h>
+#endif
+#include <QClipboard>
+#include <QGuiApplication>
+#include <QStandardPaths>
+#include "library_page.h"
 #include "tr.h"
 #include "main_window.h"
 
@@ -558,4 +566,90 @@ void MainWindow::export_save() {
         ok = QFile::copy(location, path);
     }
     show_message(ok ? T("Partida exportada") : T("No se pudo exportar la partida"), 3500);
+}
+
+// ==================================================================== Menú de un juego (biblioteca)
+
+void MainWindow::run_game_action(const QString& path, GameAction action) {
+    const QString native = QDir::toNativeSeparators(path);
+    auto open_dir = [](const QString& dir) {
+        QDir().mkpath(dir);
+        QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
+    };
+    switch (action) {
+    case GameAction::Settings: // las opciones las da el núcleo, así que hay que abrir el juego
+        if (!launch(path)) return;
+        if (!per_game_active()) set_per_game(true);
+        open_core_options();
+        break;
+    case GameAction::Cheats:
+        if (launch(path)) open_cheats();
+        break;
+    case GameAction::InstallCia:
+        if (launch(path)) install_cia();
+        break;
+    case GameAction::OpenSaves:
+        open_dir(QString::fromStdString(session_.save_dir));
+        break;
+    case GameAction::OpenBackups: {
+        QString name = QFileInfo(native).completeBaseName();
+        name.replace(QRegularExpression("[<>:\"/\\\\|?*]"), "_");
+        open_dir(base_dir_ + "respaldos/" + name + "/");
+        break;
+    }
+    case GameAction::Shortcut:
+        create_shortcut(native);
+        break;
+    case GameAction::CopyId: {
+        QString code = rom_data(path).code;
+        if (code.isEmpty()) {
+            QMessageBox::information(this, "larpDs+", T("Este juego no trae un identificador."));
+            return;
+        }
+        QGuiApplication::clipboard()->setText(code);
+        QMessageBox::information(this, "larpDs+", T("ID copiado: ") + code);
+        break;
+    }
+    case GameAction::Remove: {
+        if (QMessageBox::question(this, T("Quitar de la biblioteca"),
+                T("El juego dejará de aparecer en la biblioteca. No se borra ningún archivo ni partida.\n\n¿Continuar?")) != QMessageBox::Yes)
+            return;
+        QStringList hidden = settings_.value("biblioteca/ocultos").toStringList();
+        hidden << game_key(path);
+        settings_.setValue("biblioteca/ocultos", hidden);
+        refresh_library();
+        break;
+    }
+    }
+}
+
+// Acceso directo que abre larpDs+ con ese juego.
+void MainWindow::create_shortcut(const QString& game) {
+    bool ok = false;
+#ifdef _WIN32
+    QString name = display_title(game);
+    name.replace(QRegularExpression("[<>:\"/\\\\|?*]"), " ");
+    const QString link = QDir::toNativeSeparators(
+        QStandardPaths::writableLocation(QStandardPaths::DesktopLocation) + "/" + name.simplified() + ".lnk");
+    const std::wstring exe = QDir::toNativeSeparators(QCoreApplication::applicationFilePath()).toStdWString();
+    const std::wstring args = (QString("\"") + game + "\"").toStdWString();
+    const std::wstring dir = QDir::toNativeSeparators(QCoreApplication::applicationDirPath()).toStdWString();
+    IShellLinkW* shortcut = nullptr;
+    if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW,
+                                   reinterpret_cast<void**>(&shortcut)))) {
+        shortcut->SetPath(exe.c_str());
+        shortcut->SetArguments(args.c_str());
+        shortcut->SetWorkingDirectory(dir.c_str());
+        IPersistFile* file = nullptr;
+        if (SUCCEEDED(shortcut->QueryInterface(IID_IPersistFile, reinterpret_cast<void**>(&file)))) {
+            ok = SUCCEEDED(file->Save(link.toStdWString().c_str(), TRUE));
+            file->Release();
+        }
+        shortcut->Release();
+    }
+#else
+    (void)game;
+#endif
+    if (ok) QMessageBox::information(this, "larpDs+", T("Acceso directo creado en el escritorio."));
+    else QMessageBox::warning(this, "larpDs+", T("No se pudo crear el acceso directo."));
 }

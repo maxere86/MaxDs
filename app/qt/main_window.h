@@ -57,6 +57,8 @@ struct LaunchOptions {
     int rewind_ticks = 60;        // ...durante tantos fotogramas
 };
 
+enum class GameAction;
+
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
@@ -174,6 +176,8 @@ private:
     bool reopen_game(const QString& why);      // pregunta y vuelve a abrir el juego
     void choose_gba_cart();
     void install_cia();
+    void run_game_action(const QString& path, GameAction action);
+    void create_shortcut(const QString& game);
     void insert_amiibo();
     void set_stereo(const QString& mode);
     void set_stereo_depth(int depth);

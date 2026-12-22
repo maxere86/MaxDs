@@ -608,9 +608,8 @@ LibraryPage::LibraryPage(QSettings& settings, QWidget* parent) : QWidget(parent)
     hero_->more->setMenu(hero_menu);
     connect(hero_menu, &QMenu::aboutToShow, this, [this, hero_menu] {
         hero_menu->clear();
-        QMenu* m = game_menu(selected_path());
-        for (QAction* a : m->actions()) { a->setParent(hero_menu); hero_menu->addAction(a); }
-        m->deleteLater();
+        qDeleteAll(hero_menu->findChildren<QMenu*>(QString(), Qt::FindDirectChildrenOnly));
+        fill_game_menu(hero_menu, selected_path());
     });
     connect(tabs_, &QButtonGroup::idClicked, this, [this](int id) {
         settings_.setValue("biblioteca/pestana", id);
@@ -745,22 +744,52 @@ void LibraryPage::update_count() {
 
 QMenu* LibraryPage::game_menu(const QString& path) {
     auto* menu = new QMenu(this);
-    if (path.isEmpty()) return menu;
+    fill_game_menu(menu, path);
+    return menu;
+}
+
+void LibraryPage::fill_game_menu(QMenu* menu, const QString& path) {
+    if (path.isEmpty()) return;
+    bool has_cover = false;
+    QString console;
+    for (int r = 0; r < model_->rowCount(); ++r)
+        if (model_->item(r)->data(PathRole).toString() == path) {
+            has_cover = !model_->item(r)->data(CoverRole).value<QImage>().isNull();
+            console = model_->item(r)->data(ConsoleRole).toString();
+        }
+    auto add = [this, path](QMenu* m, const QString& text, GameAction action) {
+        connect(m->addAction(text), &QAction::triggered, this,
+                [this, path, action] { emit game_action_requested(path, action); });
+    };
+
     connect(menu->addAction(T("▶  Jugar")), &QAction::triggered, this, [this, path] { emit launch_requested(path); });
+    menu->addSeparator();
+    add(menu, T("Ajustes de este juego…"), GameAction::Settings);
+    add(menu, T("Trucos…"), GameAction::Cheats);
+
+    QMenu* folders = menu->addMenu(T("Abrir carpeta"));
+    connect(folders->addAction(T("Del juego")), &QAction::triggered, this,
+            [this, path] { emit open_folder_requested(path); });
+    add(folders, T("De las partidas"), GameAction::OpenSaves);
+    add(folders, T("De las copias de seguridad"), GameAction::OpenBackups);
+
+    if (console == "3DS") {
+        QMenu* updates = menu->addMenu(T("Actualizaciones y DLC"));
+        add(updates, T("Instalar .cia…"), GameAction::InstallCia);
+    }
+    add(menu, T("Crear acceso directo en el escritorio"), GameAction::Shortcut);
+    menu->addSeparator();
+
     connect(menu->addAction(is_favorite(path) ? T("★  Quitar de favoritos") : T("☆  Añadir a favoritos")), &QAction::triggered, this,
             [this, path] { toggle_favorite(path); });
-    menu->addSeparator();
-    connect(menu->addAction(T("Elegir portada…")), &QAction::triggered, this, [this, path] { emit set_cover_requested(path); });
-    bool has_cover = false;
-    for (int r = 0; r < model_->rowCount(); ++r)
-        if (model_->item(r)->data(PathRole).toString() == path) has_cover = !model_->item(r)->data(CoverRole).value<QImage>().isNull();
-    QAction* remove = menu->addAction(T("Quitar portada"));
+    QMenu* art = menu->addMenu(T("Portada"));
+    connect(art->addAction(T("Elegir portada…")), &QAction::triggered, this, [this, path] { emit set_cover_requested(path); });
+    QAction* remove = art->addAction(T("Quitar portada"));
     remove->setEnabled(has_cover);
     connect(remove, &QAction::triggered, this, [this, path] { emit remove_cover_requested(path); });
+    add(menu, T("Copiar ID del juego"), GameAction::CopyId);
     menu->addSeparator();
-    connect(menu->addAction(T("Abrir la carpeta del juego")), &QAction::triggered, this,
-            [this, path] { emit open_folder_requested(path); });
-    return menu;
+    add(menu, T("Quitar de la biblioteca"), GameAction::Remove);
 }
 
 void LibraryPage::pad_move(int key) {
