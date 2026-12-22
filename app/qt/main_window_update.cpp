@@ -6,7 +6,7 @@
 // 3. Se descarga el ZIP, se descomprime con tar.exe (viene con Windows 10/11) y se cambian SOLO
 //    los archivos del programa. Lo que se reemplaza se guarda en "version_anterior".
 //    Partidas, estados, capturas, copias, portadas, trucos y MaxDs.ini no se tocan nunca.
-// 4. MaxDs+ se vuelve a abrir solo con la versión nueva.
+// 4. larpDs+ se vuelve a abrir solo con la versión nueva.
 #include "tr.h"
 #include "main_window.h"
 #include "maxds_version.h"
@@ -65,7 +65,7 @@ void log(const QString& s) { std::printf("Actualización: %s\n", s.toUtf8().cons
 
 } // namespace
 
-// Config -> Idioma: los idiomas de la carpeta "idiomas". Se aplica al volver a abrir MaxDs+.
+// Config -> Idioma: los idiomas de la carpeta "idiomas". Se aplica al volver a abrir larpDs+.
 void MainWindow::build_language_menu(QMenu* config) {
     QMenu* menu = config->addMenu(T("&Idioma / Language"));
     auto* group = new QActionGroup(menu);
@@ -81,7 +81,7 @@ void MainWindow::build_language_menu(QMenu* config) {
             settings_.setValue("idioma", code);
             settings_.sync();
             auto answer = QMessageBox::question(this, T("Idioma / Language"),
-                T("El idioma cambiará al volver a abrir MaxDs+.\nThe language will change when MaxDs+ restarts.\n\n¿Reiniciar ahora? / Restart now?"));
+                T("El idioma cambiará al volver a abrir larpDs+.\nThe language will change when larpDs+ restarts.\n\n¿Reiniciar ahora? / Restart now?"));
             if (answer != QMessageBox::Yes) return;
             if (session_.active()) back_to_library(); // guarda la partida
             QProcess::startDetached(QCoreApplication::applicationFilePath(), {}, QCoreApplication::applicationDirPath());
@@ -111,8 +111,8 @@ void MainWindow::startup_update_check() {
         settings_.remove("actualizaciones/instalada");
         if (compare_versions(installed, MAXDS_VERSION) == 0 && opts_.frames <= 0)
             QTimer::singleShot(500, this, [this] {
-                QMessageBox::information(this, T("MaxDs+ actualizado"),
-                    QString(T("Ya tienes MaxDs+ %1.\n\nTus partidas y ajustes siguen igual. La versión anterior "
+                QMessageBox::information(this, T("larpDs+ actualizado"),
+                    QString(T("Ya tienes larpDs+ %1.\n\nTus partidas y ajustes siguen igual. La versión anterior "
                             "quedó guardada en la carpeta «version_anterior» por si la necesitas.")).arg(MAXDS_VERSION));
             });
     }
@@ -174,7 +174,7 @@ void MainWindow::offer_update(const QString& tag, const QString& title, const QS
     if (opts_.test_update) { download_update(tag, url, size); return; } // pruebas: aceptar solo
 
     QDialog dialog(this);
-    dialog.setWindowTitle(T("Hay una versión nueva de MaxDs+"));
+    dialog.setWindowTitle(T("Hay una versión nueva de larpDs+"));
     dialog.resize(560, 460);
     auto* layout = new QVBoxLayout(&dialog);
     auto* head = new QLabel(QString(T("<b>%1</b> ya está disponible. Tú tienes la %2.<br>"
@@ -203,7 +203,7 @@ void MainWindow::offer_update(const QString& tag, const QString& title, const QS
     QFile probe(QDir(base_dir_).filePath(".prueba_escritura"));
     if (!probe.open(QIODevice::WriteOnly)) {
         QMessageBox::warning(this, T("Actualizar"),
-                             T("MaxDs+ no puede escribir en su carpeta:\n") + QDir::toNativeSeparators(base_dir_) +
+                             T("larpDs+ no puede escribir en su carpeta:\n") + QDir::toNativeSeparators(base_dir_) +
                                  T("\n\nMuévela a otro sitio (por ejemplo, el Escritorio) o descarga la versión "
                                  "nueva a mano desde GitHub."));
         return;
@@ -229,8 +229,8 @@ void MainWindow::download_update(const QString& tag, const QString& url, qint64 
 
     QProgressDialog* progress = nullptr;
     if (!opts_.test_update) {
-        progress = new QProgressDialog(T("Descargando MaxDs+ %1…").arg(tag), T("Cancelar"), 0, 1000, this);
-        progress->setWindowTitle(T("Actualizar MaxDs+"));
+        progress = new QProgressDialog(T("Descargando larpDs+ %1…").arg(tag), T("Cancelar"), 0, 1000, this);
+        progress->setWindowTitle(T("Actualizar larpDs+"));
         progress->setWindowModality(Qt::WindowModal);
         progress->setMinimumDuration(0);
         progress->setValue(0);
@@ -265,7 +265,7 @@ void MainWindow::install_update(const QString& tag, const QString& zip_path) {
         log("no se pudo instalar: " + why);
         if (!opts_.test_update)
             QMessageBox::warning(this, T("Actualizar"), T("No se pudo instalar la actualización.\n\n") + why +
-                                                         T("\n\nMaxDs+ sigue en la versión ") + running_version() + ".");
+                                                         T("\n\nlarpDs+ sigue en la versión ") + running_version() + ".");
         if (opts_.test_update) close();
     };
 

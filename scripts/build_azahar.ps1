@@ -10,7 +10,7 @@
 param(
     [Parameter(Mandatory)] [string] $WorkDir,
     [Parameter(Mandatory)] [string] $OutDir,
-    # Versión de Azahar probada con MaxDs+ (commit del 17/12/2026). Admite también una rama o etiqueta.
+    # Versión de Azahar probada con larpDs+ (commit del 17/12/2026). Admite también una rama o etiqueta.
     [string] $Ref = "9103e90217ea1ca7252dd03e2cc73d366fe0c91f"
 )
 $ErrorActionPreference = "Stop"
@@ -68,9 +68,9 @@ void retro_cheat_set(unsigned index, bool enabled, const char* code) {
     [IO.File]::WriteAllText($lr, $code, (New-Object Text.UTF8Encoding $false))
 }
 
-# 1c. Funciones extra de MaxDs+ (instalar .cia, amiibo): se añaden al final del núcleo libretro.
+# 1c. Funciones extra de larpDs+ (instalar .cia, amiibo): se añaden al final del núcleo libretro.
 $code = [IO.File]::ReadAllText($lr)
-if (-not $code.Contains("==== MaxDs+: funciones extra de Azahar ====")) {
+if (-not $code.Contains("==== larpDs+: funciones extra de Azahar ====")) {
     $extras = [IO.File]::ReadAllText((Join-Path $PSScriptRoot "..\cores\azahar_extras\maxds_extras.cpp"))
     [IO.File]::WriteAllText($lr, $code.TrimEnd() + "`n`n" + $extras, (New-Object Text.UTF8Encoding $false))
 }

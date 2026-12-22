@@ -1,4 +1,4 @@
-// Recursos de Windows de MaxDs+: icono (IDI_ICON1 es el que Qt usa por defecto en las ventanas) y datos del .exe.
+// Recursos de Windows de larpDs+: icono (IDI_ICON1 es el que Qt usa por defecto en las ventanas) y datos del .exe.
 #include <winver.h>
 #include "maxds_version.h"
 
@@ -14,8 +14,8 @@ BEGIN
     BEGIN
         BLOCK "0C0A04B0"
         BEGIN
-            VALUE "FileDescription", "MaxDs+ - emulador de DS y 3DS"
-            VALUE "ProductName", "MaxDs+"
+            VALUE "FileDescription", "larpDs+ - emulador de DS y 3DS"
+            VALUE "ProductName", "larpDs+"
             VALUE "FileVersion", MAXDS_VERSION
             VALUE "ProductVersion", MAXDS_VERSION
             VALUE "OriginalFilename", "MaxDs.exe"

@@ -1,4 +1,4 @@
-// Estado en Discord ("Jugando a MaxDs+ · Pokémon Platino"). Habla con la aplicación de Discord del
+// Estado en Discord ("Jugando a larpDs+ · Pokémon Platino"). Habla con la aplicación de Discord del
 // PC por su tubería local (\\.\pipe\discord-ipc-N); no usa internet ni la cuenta del usuario.
 // Si Discord no está abierto no hace nada, y vuelve a probar de vez en cuando.
 #pragma once
@@ -17,7 +17,7 @@ public:
     ~DiscordPresence() override;
 
     void set_enabled(bool on);
-    // image: dirección https de la portada (o vacío para el logo de MaxDs+).
+    // image: dirección https de la portada (o vacío para el logo de larpDs+).
     void set_playing(const QString& title, const QString& console, const QString& image);
     void clear();
 

@@ -83,7 +83,7 @@ public:
     // Callback de entorno que se pasa al núcleo (usa la instancia activa).
     static bool environment(unsigned cmd, void* data);
 
-    // Función exportada que no es de libretro (extras de MaxDs+); nullptr si no está.
+    // Función exportada que no es de libretro (extras de larpDs+); nullptr si no está.
     void* symbol(const char* name) const;
 
 private:

@@ -74,7 +74,7 @@ if ($FuentesMelonDS -and (Test-Path "$FuentesMelonDS\LICENSE")) {
 $fecha = Get-Date -Format 'yyyy-MM-dd HH:mm'
 $version = (Get-Item "$Build\MaxDs.exe").VersionInfo.ProductVersion
 @"
-MaxDs+ $version  -  emulador de DS y 3DS  (compilado el $fecha)
+larpDs+ $version  -  emulador de DS y 3DS  (compilado el $fecha)
 ======
 
 Abrir: doble clic en MaxDs.exe.
@@ -113,13 +113,13 @@ Portadas: se descargan solas de GameTDB (se puede desactivar en Config).
 Ajustes propios de un juego: Sistema -> Ajustes propios para este juego.
 Cada partida se copia sola en respaldos\ una vez al día, al abrir el juego (se guardan las 10 últimas).
 
-Actualizaciones: al abrirse, MaxDs+ avisa si hay una versión nueva en GitHub y la instala sin tocar
+Actualizaciones: al abrirse, larpDs+ avisa si hay una versión nueva en GitHub y la instala sin tocar
 tus partidas ni ajustes. Se puede desactivar en Ayuda -> Buscar actualizaciones al abrir.
 
 Este programa no incluye juegos, BIOS ni claves: usa copias de tus propios juegos y consolas.
 
 Licencias
-  MaxDs+ ................... GPLv3 (ver LICENCIA-GPLv3.txt)
+  larpDs+ ................... GPLv3 (ver LICENCIA-GPLv3.txt)
   melonDS (núcleo de DS) ... GPLv3  - https://melonds.kuribo64.net
   Azahar (núcleo de 3DS) ... GPLv3  - https://azahar-emu.org
   Qt 6 ..................... LGPLv3 - https://www.qt.io  (texto: https://www.gnu.org/licenses/lgpl-3.0.txt)

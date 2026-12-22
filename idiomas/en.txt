@@ -257,14 +257,14 @@ Todos los juegos (%1)	All games (%1)
 Abrir juego	Open game
 No hay ningún núcleo para los archivos .%1	There is no core for .%1 files
 No se pudo abrir %1:\n%2	Could not open %1:\n%2
-%1 (%2) - MaxDs+	%1 (%2) - MaxDs+
+%1 (%2) - larpDs+	%1 (%2) - larpDs+
 (ninguno)	(none)
 Borrar la lista	Clear the list
 Rebobinar está desactivado: actívalo en Sistema → Activar rebobinar	Rewind is disabled: turn it on in System → Enable rewind
 Rebobinar no está disponible en 3DS (guardar el estado es demasiado lento)	Rewind is not available on 3DS (saving the state is too slow)
 ⏪ Rebobinando…	⏪ Rewinding…
 No se puede rebobinar más	Can't rewind any further
-%1 (%2) - %3 fps - MaxDs+	%1 (%2) - %3 fps - MaxDs+
+%1 (%2) - %3 fps - larpDs+	%1 (%2) - %3 fps - larpDs+
 Juego reiniciado	Game reset
 Ranura %1  (vacía)	Slot %1  (empty)
 Ranura %1  ·  guardado %2	Slot %1  ·  saved %2
@@ -425,7 +425,7 @@ Abrir la carpeta de &capturas	Open the &screenshots folder
 Jugador %1 · 	Player %1 · 
 Inalámbrico local	Local wireless
 Ya hay 4 jugadores abiertos.	There are already 4 players open.
-Se abrirá otra ventana de MaxDs+ como <b>jugador %1</b>.	Another MaxDs+ window will open as <b>player %1</b>.
+Se abrirá otra ventana de larpDs+ como <b>jugador %1</b>.	Another larpDs+ window will open as <b>player %1</b>.
 Las dos consolas se conectan como si estuvieran una al lado de la otra: en cada juego entra en el modo inalámbrico o de juego local (por ejemplo, el Salón Unión del Centro Pokémon).\n\nCada jugador usa su propia partida: la del jugador %1 se guarda como «… (jugador %1).sav». Puedes copiar ahí otra partida con Archivo → Partida guardada → Importar partida.	The two consoles connect as if they were next to each other: in each game, enter the wireless or local play mode (for example, the Union Room in the Pokémon Center).\n\nEach player has their own save: player %1's is stored as "… (jugador %1).sav". You can copy another save there with File → Save file → Import save.
 Mismo juego	Same game
 Elegir juego…	Choose game…
@@ -434,37 +434,37 @@ Juegos de DS (%1)	DS games (%1)
 No se pudo abrir la otra ventana.	Could not open the other window.
 &Idioma / Language	&Idioma / Language
 Idioma / Language	Idioma / Language
-El idioma cambiará al volver a abrir MaxDs+.\nThe language will change when MaxDs+ restarts.\n\n¿Reiniciar ahora? / Restart now?	El idioma cambiará al volver a abrir MaxDs+.\nThe language will change when MaxDs+ restarts.\n\n¿Reiniciar ahora? / Restart now?
+El idioma cambiará al volver a abrir larpDs+.\nThe language will change when larpDs+ restarts.\n\n¿Reiniciar ahora? / Restart now?	El idioma cambiará al volver a abrir larpDs+.\nThe language will change when larpDs+ restarts.\n\n¿Reiniciar ahora? / Restart now?
 &Buscar actualizaciones…	Check for &updates…
 Buscar actualizaciones al &abrir	Check for updates at &startup
-MaxDs+ actualizado	MaxDs+ updated
-Ya tienes MaxDs+ %1.\n\nTus partidas y ajustes siguen igual. La versión anterior quedó guardada en la carpeta «version_anterior» por si la necesitas.	You now have MaxDs+ %1.\n\nYour saves and settings are unchanged. The previous version was kept in the "version_anterior" folder in case you need it.
+larpDs+ actualizado	larpDs+ updated
+Ya tienes larpDs+ %1.\n\nTus partidas y ajustes siguen igual. La versión anterior quedó guardada en la carpeta «version_anterior» por si la necesitas.	You now have larpDs+ %1.\n\nYour saves and settings are unchanged. The previous version was kept in the "version_anterior" folder in case you need it.
 Buscar actualizaciones	Check for updates
 No se pudo comprobar si hay una versión nueva.\n\n	Could not check for a new version.\n\n
 respuesta inesperada de GitHub	unexpected response from GitHub
 Tienes la última versión (%1).	You have the latest version (%1).
 la versión 	version 
  no tiene un ZIP para descargar	 has no ZIP to download
-Hay una versión nueva de MaxDs+	A new version of MaxDs+ is available
+Hay una versión nueva de larpDs+	A new version of larpDs+ is available
 <b>%1</b> ya está disponible. Tú tienes la %2.<br>Tus partidas y ajustes no se tocan al actualizar.	<b>%1</b> is now available. You have %2.<br>Updating doesn't touch your saves or settings.
 (Sin notas.)	(No notes.)
 Actualizar ahora (%1 MB)	Update now (%1 MB)
 Ahora no	Not now
 Omitir esta versión	Skip this version
 Actualizar	Update
-MaxDs+ no puede escribir en su carpeta:\n	MaxDs+ can't write to its folder:\n
+larpDs+ no puede escribir en su carpeta:\n	larpDs+ can't write to its folder:\n
 \n\nMuévela a otro sitio (por ejemplo, el Escritorio) o descarga la versión nueva a mano desde GitHub.	\n\nMove it somewhere else (for example, the Desktop) or download the new version manually from GitHub.
-Descargando MaxDs+ %1…	Downloading MaxDs+ %1…
-Actualizar MaxDs+	Update MaxDs+
+Descargando larpDs+ %1…	Downloading larpDs+ %1…
+Actualizar larpDs+	Update larpDs+
 No se pudo descargar la actualización.\n\n	Could not download the update.\n\n
 No se pudo instalar la actualización.\n\n	Could not install the update.\n\n
-\n\nMaxDs+ sigue en la versión 	\n\nMaxDs+ stays on version 
+\n\nlarpDs+ sigue en la versión 	\n\nlarpDs+ stays on version 
 no se pudo descomprimir el ZIP (tar %1)	could not unzip the ZIP (tar %1)
 el ZIP no trae MaxDs.exe	the ZIP doesn't contain MaxDs.exe
 no se pudo apartar 	could not move aside 
 no se pudo copiar 	could not copy 
 no se pudo crear un contexto OpenGL 3.3 o superior	could not create an OpenGL 3.3 or newer context
-Pantalla inferior - MaxDs+	Bottom screen - MaxDs+
+Pantalla inferior - larpDs+	Bottom screen - larpDs+
 solo disponible en Windows	only available on Windows
 no se pudo iniciar Media Foundation	could not start Media Foundation
 el codificador de vídeo H.264 no acepta la imagen	the H.264 video encoder doesn't accept the image

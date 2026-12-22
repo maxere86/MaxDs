@@ -1,9 +1,9 @@
-// Multijugador local de DS: cada jugador es otra ventana (otro proceso) de MaxDs+ con su propia
+// Multijugador local de DS: cada jugador es otra ventana (otro proceso) de larpDs+ con su propia
 // consola y su propia partida. Las consolas se conectan solas por el "inalámbrico" que simula
 // el núcleo de DS (cores/melonds_libretro/local_mp.cpp).
 //
 // Cada ventana reserva su número de jugador con un mutex con nombre de Windows; si se abre
-// MaxDs+ dos veces sin más, la segunda ventana pasa a ser el jugador 2 (así nunca escriben las
+// larpDs+ dos veces sin más, la segunda ventana pasa a ser el jugador 2 (así nunca escriben las
 // dos en la misma partida).
 #include "main_window.h"
 
@@ -73,7 +73,7 @@ void MainWindow::open_player_window() {
     QMessageBox box(this);
     box.setWindowTitle(T("Inalámbrico local"));
     box.setIcon(QMessageBox::Information);
-    box.setText(QString(T("Se abrirá otra ventana de MaxDs+ como <b>jugador %1</b>.")).arg(next));
+    box.setText(QString(T("Se abrirá otra ventana de larpDs+ como <b>jugador %1</b>.")).arg(next));
     box.setInformativeText(QString(T(
         "Las dos consolas se conectan como si estuvieran una al lado de la otra: en cada juego entra en "
         "el modo inalámbrico o de juego local (por ejemplo, el Salón Unión del Centro Pokémon).\n\n"

@@ -98,7 +98,7 @@ MainWindow::MainWindow(const LaunchOptions& options, QWidget* parent)
     cores_ = discover_cores((base_dir_ + "cores").toStdString());
     for (const auto& c : cores_) std::printf("Núcleo disponible: %s (%s)\n", c.name.c_str(), c.console.c_str());
 
-    setWindowTitle(QString("MaxDs+"));
+    setWindowTitle(QString("larpDs+"));
     setAcceptDrops(true);
 
     stack_ = new QStackedWidget(this);
@@ -167,7 +167,7 @@ bool MainWindow::init(QString& error) {
     if (opts_.couch) set_couch_mode(true, false); // pruebas: sin guardarlo
     else if (opts_.frames <= 0 && settings_.value("sofa/activo", false).toBool()) set_couch_mode(true);
     claim_player_number();
-    setWindowTitle(player_prefix() + "MaxDs+");
+    setWindowTitle(player_prefix() + "larpDs+");
     if (opts_.player == 1) startup_update_check(); // las ventanas de los demás jugadores no
     if (!opts_.games.isEmpty()) launch(opts_.games.front());
     else if (!opts_.forced_core.isEmpty()) launch(QString());
@@ -674,7 +674,7 @@ bool MainWindow::launch(const QString& path) {
         }
     }
     playing_title_ = native.isEmpty() ? QString::fromStdString(session_.game_title()) : display_title(native);
-    setWindowTitle(player_prefix() + QString(T("%1 (%2) - MaxDs+")).arg(playing_title_, QString::fromStdString(session_.console())));
+    setWindowTitle(player_prefix() + QString(T("%1 (%2) - larpDs+")).arg(playing_title_, QString::fromStdString(session_.console())));
     start_play_time(native);
     if (opts_.frames <= 0 && opts_.player == 1)
         discord_->set_playing(playing_title_, QString::fromStdString(session_.console()),
@@ -710,7 +710,7 @@ void MainWindow::back_to_library() {
     current_game_.clear();
     if (discord_) discord_->clear();
     stack_->setCurrentWidget(library_page_);
-    setWindowTitle(player_prefix() + "MaxDs+");
+    setWindowTitle(player_prefix() + "larpDs+");
     if (!isFullScreen() && !isMaximized()) resize(kLibraryWidth, kLibraryHeight);
     refresh_library();
     update_actions();
@@ -868,7 +868,7 @@ void MainWindow::tick() {
     qint64 now = clock_.nsecsElapsed();
     if (now - fps_timer_ns_ >= 1000000000LL) {
         double fps = fps_count_ * 1e9 / double(now - fps_timer_ns_);
-        setWindowTitle(player_prefix() + QString(T("%1 (%2) - %3 fps - MaxDs+"))
+        setWindowTitle(player_prefix() + QString(T("%1 (%2) - %3 fps - larpDs+"))
                            .arg(playing_title_, QString::fromStdString(session_.console()))
                            .arg(fps, 0, 'f', 1));
         fps_timer_ns_ = now;
@@ -1246,7 +1246,7 @@ void MainWindow::show_controls_help() {
 }
 void MainWindow::show_about() {
     QMessageBox::about(this, T("Acerca de"),
-        QString("<b>MaxDs+ " MAXDS_VERSION "</b> &mdash; ") + T("emulador de DS y 3DS") + "<br>"
+        QString("<b>larpDs+ " MAXDS_VERSION "</b> &mdash; ") + T("emulador de DS y 3DS") + "<br>"
         "<a href='https://github.com/" MAXDS_REPO "'>github.com/" MAXDS_REPO "</a><br><br>" +
         T("Programa que reúne dos emuladores libres:") + "<br>"
         "· <b>melonDS</b> (Nintendo DS) — GPLv3<br>"

@@ -130,7 +130,7 @@ void RenderWindow::focusOutEvent(QFocusEvent*) {
 BottomScreenWindow::BottomScreenWindow(MainWindow* owner, RenderWindow* main) : owner_(owner), main_(main) {
     setSurfaceType(QWindow::OpenGLSurface);
     setFormat(main->context() ? main->context()->format() : main->format());
-    setTitle(T("Pantalla inferior - MaxDs+"));
+    setTitle(T("Pantalla inferior - larpDs+"));
 }
 
 BottomScreenWindow::~BottomScreenWindow() {

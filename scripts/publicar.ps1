@@ -1,4 +1,4 @@
-﻿# Publica una versión nueva de MaxDs+ en GitHub (Releases). Los que tengan MaxDs+ la verán al abrirlo.
+﻿# Publica una versión nueva de larpDs+ en GitHub (Releases). Los que tengan larpDs+ la verán al abrirlo.
 #
 #   .\scripts\publicar.ps1 -Build .\build\bin -Notas notas.md
 #
@@ -38,7 +38,7 @@ if ($LASTEXITCODE) { throw 'GitHub CLI no tiene la sesión iniciada: gh auth log
 # ---- Empaquetar
 $tmp = Join-Path ([IO.Path]::GetTempPath()) "maxds-publicar-$version"
 if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
-$carpeta = Join-Path $tmp 'MaxDs+'
+$carpeta = Join-Path $tmp 'larpDs+'
 & (Join-Path $PSScriptRoot 'empaquetar.ps1') -Build $Build -Destino $carpeta -FuentesMelonDS $FuentesMelonDS -Publico
 $zip = Join-Path $tmp "MaxDs-$version-windows-x64.zip"
 Compress-Archive -Path $carpeta -DestinationPath $zip -CompressionLevel Optimal
@@ -49,10 +49,10 @@ Write-Host ("ZIP: {0:N1} MB" -f ((Get-Item $zip).Length / 1MB))
 $ErrorActionPreference = 'Continue'
 git -C $raiz push origin HEAD
 if ($LASTEXITCODE) { throw 'git push falló' }
-git -C $raiz tag -a $tag -m "MaxDs+ $version"
+git -C $raiz tag -a $tag -m "larpDs+ $version"
 git -C $raiz push origin $tag
 if ($LASTEXITCODE) { throw 'no se pudo subir la etiqueta' }
-& $gh release create $tag $zip --repo maxere86/MaxDs --title "MaxDs+ $version" --notes-file $Notas --latest
+& $gh release create $tag $zip --repo maxere86/MaxDs --title "larpDs+ $version" --notes-file $Notas --latest
 if ($LASTEXITCODE) { throw 'gh release create falló' }
 Remove-Item $tmp -Recurse -Force
-Write-Host "Publicada MaxDs+ $version : https://github.com/maxere86/MaxDs/releases/tag/$tag"
+Write-Host "Publicada larpDs+ $version : https://github.com/maxere86/MaxDs/releases/tag/$tag"

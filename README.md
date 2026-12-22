@@ -1,6 +1,6 @@
-<p align="center"><img src="res/MaxDs.png" width="128" alt="Logo de MaxDs+"></p>
+<p align="center"><img src="res/MaxDs.png" width="128" alt="Logo de larpDs+"></p>
 
-<h1 align="center">MaxDs+</h1>
+<h1 align="center">larpDs+</h1>
 
 <p align="center">Un solo programa para jugar a <b>Nintendo DS</b> y <b>Nintendo 3DS</b> en Windows.<br>
 Usa <a href="https://melonds.kuribo64.net/">melonDS</a> para DS y <a href="https://azahar-emu.org/">Azahar</a> para 3DS.</p>
@@ -9,11 +9,11 @@ Usa <a href="https://melonds.kuribo64.net/">melonDS</a> para DS y <a href="https
 
 ---
 
-MaxDs+ es una interfaz propia (Qt) que carga cada emulador como un núcleo
-[libretro](https://www.libretro.com/). Abres tu biblioteca, eliges un juego y MaxDs+ usa el
+larpDs+ es una interfaz propia (Qt) que carga cada emulador como un núcleo
+[libretro](https://www.libretro.com/). Abres tu biblioteca, eliges un juego y larpDs+ usa el
 motor que toca.
 
-**MaxDs+ no incluye juegos, BIOS, firmware ni claves**, y no los descarga. Usa solo copias
+**larpDs+ no incluye juegos, BIOS, firmware ni claves**, y no los descarga. Usa solo copias
 de tus propios juegos y consolas.
 
 ## Funciones
@@ -86,7 +86,7 @@ El programa queda en `build\bin\MaxDs.exe`.
 
 ## Licencia
 
-MaxDs+ es software libre bajo la **GNU GPL versión 3** (ver [LICENSE](LICENSE)).
+larpDs+ es software libre bajo la **GNU GPL versión 3** (ver [LICENSE](LICENSE)).
 
 Incluye o usa:
 - [melonDS](https://github.com/melonDS-emu/melonDS): GPLv3;
@@ -96,4 +96,4 @@ Incluye o usa:
 
 Gracias a los equipos de melonDS, Azahar y Citra: sin su trabajo este proyecto no existiría.
 
-MaxDs+ no está afiliado con Nintendo. "Nintendo DS" y "Nintendo 3DS" son marcas de Nintendo.
+larpDs+ no está afiliado con Nintendo. "Nintendo DS" y "Nintendo 3DS" son marcas de Nintendo.

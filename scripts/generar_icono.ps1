@@ -1,4 +1,4 @@
-﻿# Dibuja el logo de MaxDs+ (una consola abierta de dos pantallas, en tonos sobrios) y genera:
+﻿# Dibuja el logo de larpDs+ (una consola abierta de dos pantallas, en tonos sobrios) y genera:
 #   res\MaxDs.ico  (16 a 256 px, para el .exe)
 #   res\MaxDs.png  (512 px, para la ventana y "Acerca de")
 #
@@ -75,7 +75,7 @@ function Draw-Logo([int]$size) {
         # Cruceta
         $g.FillPath($d, (New-RoundRect 52 172 10 30 2))
         $g.FillPath($d, (New-RoundRect 42 182 30 10 2))
-        # Cuatro botones en cruz: el "+" de MaxDs+
+        # Cuatro botones en cruz: el "+" de larpDs+
         foreach ($o in @(@(0, -11), @(0, 11), @(-11, 0), @(11, 0))) {
             $g.FillEllipse($d, 197 + $o[0] - 5, 187 + $o[1] - 5, 10, 10)
         }

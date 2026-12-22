@@ -12,7 +12,7 @@
 
 namespace {
 
-// Identificador de la aplicación "MaxDs+" en el portal de desarrolladores de Discord (es público).
+// Identificador de la aplicación "larpDs+" en el portal de desarrolladores de Discord (es público).
 const char* kClientId = MAXDS_DISCORD_ID;
 
 enum Opcode { Handshake = 0, Frame = 1, Close = 2 };
@@ -97,7 +97,7 @@ void DiscordPresence::send_activity() {
         QJsonObject assets{{"large_image", image_.isEmpty() ? QString("logo") : image_},
                            {"large_text", title_},
                            {"small_image", "logo"},
-                           {"small_text", "MaxDs+ " MAXDS_VERSION}};
+                           {"small_text", "larpDs+ " MAXDS_VERSION}};
         args["activity"] = QJsonObject{{"details", title_.left(120)},
                                        {"state", console_},
                                        {"timestamps", QJsonObject{{"start", start_}}},

@@ -152,7 +152,7 @@ bool VulkanBridge::init(const retro_hw_render_context_negotiation_interface_vulk
     // ---- Instancia (con los datos que da el núcleo)
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
     if (neg->get_application_info && neg->get_application_info()) app = *neg->get_application_info();
-    if (!app.pApplicationName) app.pApplicationName = "MaxDs+";
+    if (!app.pApplicationName) app.pApplicationName = "larpDs+";
     app.apiVersion = std::min(std::max(app.apiVersion, uint32_t(VK_API_VERSION_1_1)), loader_version);
     VkInstanceCreateInfo ici{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     ici.pApplicationInfo = &app;

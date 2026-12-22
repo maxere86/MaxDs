@@ -1,4 +1,4 @@
-// MaxDs+: interfaz Qt que carga núcleos libretro (melonDS, Azahar...).
+// larpDs+: interfaz Qt que carga núcleos libretro (melonDS, Azahar...).
 //
 // Uso:
 //   emulador                      abre la biblioteca de juegos
@@ -115,7 +115,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "SDL: %s\n", SDL_GetError());
 
     QApplication app(argc, argv);
-    QApplication::setApplicationName("MaxDs+");
+    QApplication::setApplicationName("larpDs+");
 
     // Tema oscuro para todo el programa (menús, diálogos y biblioteca).
     QApplication::setStyle("Fusion");
@@ -179,7 +179,7 @@ int main(int argc, char** argv) {
         QString error;
         if (!window.init(error)) {
             std::fprintf(stderr, "Error: %s\n", error.toUtf8().constData());
-            QMessageBox::critical(&window, QString("MaxDs+"), T("No se pudo iniciar el dibujo con OpenGL:\n") + error);
+            QMessageBox::critical(&window, QString("larpDs+"), T("No se pudo iniciar el dibujo con OpenGL:\n") + error);
             result = 1;
         } else {
             result = app.exec();
