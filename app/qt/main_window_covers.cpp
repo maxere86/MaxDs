@@ -22,7 +22,8 @@
 
 namespace {
 
-const char* kNotFoundKey = "portadas/no_encontradas"; // códigos sin portada en GameTDB ("CPUS@20261218")
+// "_v2": se descarta la lista antigua, que podía tener juegos de 3DS comprimidos buscados como DS.
+const char* kNotFoundKey = "portadas/no_encontradas_v2"; // códigos sin portada en GameTDB ("CPUS@20261218")
 
 // Regiones de GameTDB a probar según la última letra del código del juego.
 QStringList regions_for(QChar region) {
@@ -88,7 +89,7 @@ void MainWindow::next_auto_cover() {
     }
     cover_busy_ = true;
     QString path = cover_queue_.takeFirst();
-    int core = core_for_file(cores_, path.toStdString());
+    int core = core_index(path); // también mira dentro de los .zip, .7z y .rar
     QString console = core >= 0 ? QString::fromStdString(cores_[core].console) : "DS";
     QString code = rom_data(path).code;
     if (!net_) net_ = new QNetworkAccessManager(this);

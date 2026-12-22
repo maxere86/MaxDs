@@ -117,7 +117,11 @@ bool read_nds(Reader& r, RomInfo& out) {
     std::vector<std::string> lines = split_lines(text);
     if (!lines.empty()) {
         out.title = lines.front();
-        if (lines.size() >= 3) { out.subtitle = lines[1]; out.publisher = lines.back(); }
+        if (lines.size() >= 3) {
+            // El nombre viene partido en dos líneas ("Pokémon" / "Edición Negra"); la última es la compañía.
+            out.title += " " + lines[1];
+            out.publisher = lines.back();
+        }
         else if (lines.size() == 2) out.publisher = lines[1];
     }
     return true;

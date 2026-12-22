@@ -370,6 +370,7 @@ Instalar .cia	Install .cia
 instalado	installed
 no se pudo abrir el archivo	the file could not be opened
 está cifrado: solo se pueden instalar .cia descifrados	it is encrypted: only decrypted .cia files can be installed
+la instalación se canceló; suele pasar si el contenido del .cia está cifrado	the installation was cancelled; this usually happens when the .cia content is encrypted
 no es un .cia válido	it is not a valid .cia
 no se pudo instalar (código %1)	could not install (code %1)
 \n\nPara usar lo instalado hay que volver a abrir el juego.	\n\nReopen the game to use what was installed.

@@ -345,6 +345,7 @@ void MainWindow::install_cia() {
         case 1: case 2: result = T("no se pudo abrir el archivo"); break;
         case 5: result = T("está cifrado: solo se pueden instalar .cia descifrados"); break;
         case 4: result = T("no es un .cia válido"); break;
+        case 3: result = T("la instalación se canceló; suele pasar si el contenido del .cia está cifrado"); break;
         default: result = QString(T("no se pudo instalar (código %1)")).arg(status); break;
         }
         report << QFileInfo(file).fileName() + ": " + result;
