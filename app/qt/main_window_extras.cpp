@@ -7,7 +7,11 @@
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QStandardPaths>
+#include "archive.h"
+#include "cheats.h"
+#include "game_properties.h"
 #include "library_page.h"
+#include "rooms_dialog.h"
 #include "tr.h"
 #include "main_window.h"
 
@@ -20,12 +24,15 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QInputDialog>
+#include <QLocale>
 #include <QMenu>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSignalBlocker>
+#include <QTabWidget>
 #include <QTimer>
 #include <QUrl>
 #include <atomic>
@@ -42,6 +49,18 @@ const char* kStereoKey = "citra_render_3d";
 const char* kDepthKey = "citra_factor_3d";
 const char* kTexturesKey = "citra_custom_textures";
 const char* kGraphicsApiKey = "citra_graphics_api"; // nunca se cambia con el juego en marcha
+// Servidores de fans que sustituyen a Nintendo WFC: con su DNS, el juego los encuentra solo.
+constexpr const char* kOnlineKey = "internet/dns";
+struct OnlineServer { const char* name; const char* dns; };
+constexpr OnlineServer kOnlineServers[] = {
+    {N("Pokémon Classic / Kaeru WFC (recomendado)"), "178.62.43.212"},
+    {N("WiiLink WFC"), "5.161.56.11"},
+    {N("Wiimmfi (solo con juegos parcheados)"), "95.217.77.181"}, // sin parchear: error 20100
+};
+bool valid_dns(const QString& text) {
+    static const QRegularExpression ip("^(25[0-5]|2[0-4]\\d|1?\\d?\\d)(\\.(25[0-5]|2[0-4]\\d|1?\\d?\\d)){3}$");
+    return ip.match(text).hasMatch();
+}
 const char* kGbaVar = "maxds_gba_rom";             // variable oculta que lee el núcleo de DS
 
 struct NamedValue { const char* value; const char* name; };
@@ -187,6 +206,8 @@ void MainWindow::sync_extra_menus() {
     { QSignalBlocker b(act_per_game_); act_per_game_->setChecked(per_game_active()); }
     act_gba_->setEnabled(ds);
     act_cia_->setEnabled(session_.supports_cia());
+    if (session_.supports_rooms()) { if (!room_timer_.isActive()) room_timer_.start(400); }
+    else if (room_timer_.isActive()) { room_timer_.stop(); poll_room(); }
     amiibo_menu_->setEnabled(session_.supports_amiibo());
     saves_menu_->setEnabled(active);
     stereo_menu_->setEnabled(stereo);
@@ -205,16 +226,16 @@ void MainWindow::sync_extra_menus() {
 
 // ==================================================================== Ajustes por juego
 
-QString MainWindow::per_game_group() const { return game_key(current_game_) + "/ajustes"; }
+QString MainWindow::per_game_group(const QString& game) { return game_key(game) + "/ajustes"; }
 
-bool MainWindow::per_game_active() const {
-    return !current_game_.isEmpty() && settings_.value(per_game_group() + "/activo", false).toBool();
+bool MainWindow::per_game_active(const QString& game) const {
+    return !game.isEmpty() && settings_.value(per_game_group(game) + "/activo", false).toBool();
 }
 
-std::map<std::string, std::string> MainWindow::effective_options(const std::string& core_name) {
+std::map<std::string, std::string> MainWindow::effective_options(const std::string& core_name, const QString& game) {
     auto out = saved_options(core_name);
-    if (per_game_active()) {
-        settings_.beginGroup(per_game_group() + "/opciones");
+    if (per_game_active(game)) {
+        settings_.beginGroup(per_game_group(game) + "/opciones");
         for (const QString& key : settings_.childKeys()) out[key.toStdString()] = settings_.value(key).toString().toStdString();
         settings_.endGroup();
     }
@@ -257,6 +278,9 @@ void MainWindow::add_launch_extras(const std::string& core_name, std::map<std::s
         if (!opts_.gba.isEmpty()) gba = opts_.gba; // pruebas
         if (!gba.isEmpty() && QFileInfo::exists(gba)) options[kGbaVar] = QDir::toNativeSeparators(gba).toUtf8().toStdString();
         options["maxds_jugador"] = std::to_string(opts_.player); // multijugador local: su partida y su MAC
+        QString dns = opts_.dns;
+        if (dns.isEmpty() && opts_.frames <= 0) dns = settings_.value(kOnlineKey).toString();
+        if (valid_dns(dns)) options["maxds_dns"] = dns.toStdString();
     }
 }
 
@@ -287,6 +311,134 @@ bool MainWindow::reopen_game(const QString& why) {
         why + T("\n\n¿Reiniciar el juego ahora? Lo que no hayas guardado dentro del juego se perderá."));
     if (answer != QMessageBox::Yes) return false;
     return launch(current_game_);
+}
+
+// ==================================================================== Internet de DS
+
+void MainWindow::build_multiplayer_menu(QMenu* menu) {
+    // 3DS, con el mismo orden que Citra
+    menu->addSection(T("3DS"));
+    act_room_create_ = add_action(menu, T("&Crear sala…"), QKeySequence("Ctrl+N"), nullptr);
+    connect(act_room_create_, &QAction::triggered, this, [this] { open_rooms(RoomsDialog::Create); });
+    act_room_join_ = add_action(menu, T("Conexión &directa a una sala…"), QKeySequence("Ctrl+Shift+N"), nullptr);
+    connect(act_room_join_, &QAction::triggered, this, [this] { open_rooms(RoomsDialog::Join); });
+    menu->addSeparator();
+    act_room_show_ = add_action(menu, T("&Ver la sala actual"), QKeySequence("Ctrl+M"), nullptr);
+    connect(act_room_show_, &QAction::triggered, this, [this] { open_rooms(RoomsDialog::Join); });
+    act_room_leave_ = add_action(menu, T("&Salir de la sala"), QKeySequence("Ctrl+L"), nullptr);
+    connect(act_room_leave_, &QAction::triggered, this, [this] {
+        session_.room_leave();
+        poll_room();
+        show_message(T("Has salido de la sala"));
+    });
+    connect(&room_timer_, &QTimer::timeout, this, &MainWindow::poll_room);
+    menu->addSection(T("DS"));
+    add_action(menu, T("Abrir otro &jugador (inalámbrico local de DS)…"), {}, &MainWindow::open_player_window);
+    build_online_menu(menu);
+    sync_room_menu();
+}
+
+void MainWindow::sync_room_menu() {
+    const bool outside = room_state_ == RoomStatus::Outside, inside = room_state_ == RoomStatus::Inside;
+    act_room_create_->setEnabled(outside);
+    act_room_join_->setEnabled(outside);
+    act_room_show_->setEnabled(inside);
+    act_room_leave_->setEnabled(inside);
+}
+
+void MainWindow::build_online_menu(QMenu* parent) {
+    QMenu* menu = parent->addMenu(T("I&nternet de DS (online)"));
+    online_group_ = new QActionGroup(this);
+    auto add = [&](const QString& name, const QString& dns) {
+        QAction* a = menu->addAction(name);
+        a->setCheckable(true);
+        a->setData(dns);
+        online_group_->addAction(a);
+        connect(a, &QAction::triggered, this, [this, dns] { set_online_server(dns); });
+    };
+    add(T("Apagado"), "");
+    menu->addSeparator();
+    for (const OnlineServer& s : kOnlineServers) add(T(s.name), s.dns);
+    QAction* other = menu->addAction(T("&Otro servidor (DNS)…"));
+    other->setCheckable(true);
+    other->setData("otro");
+    online_group_->addAction(other);
+    connect(other, &QAction::triggered, this, [this] {
+        QString dns = settings_.value(kOnlineKey).toString();
+        while (true) {
+            bool ok = false;
+            dns = QInputDialog::getText(this, T("Internet de DS"),
+                                        T("Dirección DNS del servidor (la da su página, por ejemplo 178.62.43.212):"),
+                                        QLineEdit::Normal, dns, &ok).trimmed();
+            if (!ok) return sync_online_menu();
+            if (valid_dns(dns)) return set_online_server(dns);
+            QMessageBox::warning(this, T("Internet de DS"), T("Esa dirección no es válida. Son cuatro números separados por puntos."));
+        }
+    });
+    menu->addSeparator();
+    connect(menu->addAction(T("¿Cómo se usa?")), &QAction::triggered, this, [this] {
+        QMessageBox::information(this, T("Internet de DS"), T(
+            "Los servidores de Nintendo cerraron en 2014. Estos son servidores hechos por fans, gratuitos y ajenos a "
+            "larpDs+ y a Nintendo: lo que funciona en cada juego depende de ellos.<br><br>"
+            "1. Elige un servidor y abre (o reinicia) el juego.<br>"
+            "2. Entra en la opción de internet del juego (Conexión Wi-Fi de Nintendo, CWF). La conexión ya está "
+            "configurada: no hay que buscar ninguna red.<br><br>"
+            "La primera vez el juego puede pedir que guardes un identificador nuevo: acepta. Los códigos de amigo quedan "
+            "unidos a este PC; si copias tu partida a otro, copia también la carpeta «system».<br><br>"
+            "Mientras juegues en línea no uses el avance rápido, el rebobinado ni los estados guardados: se corta la conexión."));
+    });
+    sync_online_menu();
+}
+
+void MainWindow::sync_online_menu() {
+    const QString dns = settings_.value(kOnlineKey).toString();
+    for (QAction* a : online_group_->actions())
+        if (a->data().toString() == dns) return a->setChecked(true);
+    online_group_->actions().last()->setChecked(true);
+}
+
+void MainWindow::set_online_server(const QString& dns) {
+    const bool changed = settings_.value(kOnlineKey).toString() != dns;
+    settings_.setValue(kOnlineKey, dns);
+    sync_online_menu();
+    if (!changed || !session_.active() || session_.core_name() != "melonDS") return;
+    if (!reopen_game(T("El cambio de internet se aplica al abrir el juego.")) && session_.active())
+        show_message(T("Se aplicará la próxima vez que abras el juego"), 3500);
+}
+
+// ==================================================================== Salas de 3DS
+
+void MainWindow::open_rooms(int page) {
+    if (!rooms_) {
+        rooms_ = new RoomsDialog(settings_, this);
+        rooms_->host = [this](const QString& nick, const QString& name, int port, const QString& password, int slots_total) {
+            return session_.room_host(nick.toStdString(), name.toStdString(), port, password.toStdString(), slots_total);
+        };
+        rooms_->join = [this](const QString& nick, const QString& address, int port, const QString& password) {
+            return session_.room_join(nick.toStdString(), address.toStdString(), port, password.toStdString());
+        };
+        rooms_->leave = [this] { session_.room_leave(); poll_room(); };
+        rooms_->say = [this](const QString& text) { session_.room_say(text.toStdString()); };
+    }
+    rooms_->set_page(RoomsDialog::Page(page));
+    poll_room();
+    rooms_->show(); // no bloquea: el juego sigue mientras se crea la sala o se habla
+    rooms_->raise();
+    rooms_->activateWindow();
+}
+
+void MainWindow::poll_room() {
+    const bool ready = session_.supports_rooms();
+    const RoomStatus status = RoomStatus::parse(ready ? QString::fromStdString(session_.room_poll()) : QString());
+    const bool was_inside = room_state_ == RoomStatus::Inside;
+    room_state_ = status.state;
+    sync_room_menu();
+    if (room_state_ == RoomStatus::Inside && !was_inside) rewind_.clear();
+    if (rooms_) rooms_->update_status(status, ready);
+    if (ready && (!rooms_ || !rooms_->isVisible())) {
+        if (!status.error.isEmpty()) show_message(status.error, 5000);
+        else if (!status.messages.isEmpty()) show_message(status.messages.last(), 4000);
+    }
 }
 
 // ==================================================================== Ranura GBA
@@ -320,16 +472,28 @@ void MainWindow::choose_gba_cart() {
 
 // ==================================================================== Instalar .cia (3DS)
 
-void MainWindow::install_cia() {
-    if (!session_.supports_cia()) return;
+QStringList MainWindow::choose_cia_files() {
     QStringList files = QFileDialog::getOpenFileNames(this, T("Instalar actualización o DLC"),
         settings_.value("ultima_carpeta_cia", games_folder()).toString(), "Archivos CIA (*.cia)");
+    if (!files.isEmpty()) settings_.setValue("ultima_carpeta_cia", QFileInfo(files[0]).absolutePath());
+    return files;
+}
+
+void MainWindow::install_cia() {
+    if (!session_.supports_cia()) return;
+    QStringList files = choose_cia_files();
     if (files.isEmpty()) return;
-    settings_.setValue("ultima_carpeta_cia", QFileInfo(files[0]).absolutePath());
     bool was_paused = paused_;
     if (!paused_) toggle_pause();
-
     QStringList report;
+    int installed = install_cia_files(files, report);
+    if (installed > 0 && reopen_game(report.join("\n") + T("\n\nPara usar lo instalado hay que volver a abrir el juego.")))
+        return;
+    if (installed == 0) QMessageBox::warning(this, T("Instalar .cia"), report.join("\n"));
+    if (!was_paused && paused_) toggle_pause();
+}
+
+int MainWindow::install_cia_files(const QStringList& files, QStringList& report) {
     int installed = 0;
     for (const QString& file : files) {
         QProgressDialog progress(T("Instalando ") + QFileInfo(file).fileName() + T("…\nPuede tardar un poco."), QString(), 0, 0, this);
@@ -359,10 +523,7 @@ void MainWindow::install_cia() {
         report << QFileInfo(file).fileName() + ": " + result;
         std::printf("CIA %s -> %d\n", path.c_str(), status);
     }
-    if (installed > 0 && reopen_game(report.join("\n") + T("\n\nPara usar lo instalado hay que volver a abrir el juego.")))
-        return;
-    if (installed == 0) QMessageBox::warning(this, T("Instalar .cia"), report.join("\n"));
-    if (!was_paused && paused_) toggle_pause();
+    return installed;
 }
 
 // ==================================================================== Amiibo (3DS)
@@ -577,17 +738,21 @@ void MainWindow::run_game_action(const QString& path, GameAction action) {
         QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
     };
     switch (action) {
-    case GameAction::Settings: // las opciones las da el núcleo, así que hay que abrir el juego
-        if (!launch(path)) return;
-        if (!per_game_active()) set_per_game(true);
-        open_core_options();
-        break;
+    case GameAction::Settings:
     case GameAction::Cheats:
-        if (launch(path)) open_cheats();
+    case GameAction::InstallCia: {
+        int idx = core_index(native);
+        if (idx < 0) {
+            QMessageBox::warning(this, "larpDs+",
+                                 QString(T("No hay ningún núcleo para los archivos .%1")).arg(QFileInfo(path).suffix()));
+            return;
+        }
+        const CoreInfo core = cores_[idx];
+        if (action == GameAction::Settings) edit_game_settings(native, core);
+        else if (action == GameAction::Cheats) edit_game_cheats(native, core);
+        else install_cia_from_library(native, core);
         break;
-    case GameAction::InstallCia:
-        if (launch(path)) install_cia();
-        break;
+    }
     case GameAction::OpenSaves:
         open_dir(QString::fromStdString(session_.save_dir));
         break;
@@ -621,6 +786,137 @@ void MainWindow::run_game_action(const QString& path, GameAction action) {
         break;
     }
     }
+}
+
+// Ventana de propiedades como la de Citra, para DS y 3DS. Solo se guarda lo que el juego cambia;
+// lo demás sigue a la configuración global.
+void MainWindow::edit_game_properties(const QString& path, const CoreInfo& core) {
+    EmuSession::OptionList global;
+    std::string error;
+    if (!session_.read_options(core.path, saved_options(core.name), global, error)) {
+        QMessageBox::warning(this, T("Ajustes de este juego"), QString::fromStdString(error));
+        return;
+    }
+    const QString group = per_game_group(path);
+    const std::string filter_key = GameProperties::kFilterKey;
+    std::map<std::string, std::string> own;
+    if (per_game_active(path)) {
+        settings_.beginGroup(group + "/opciones");
+        for (const QString& key : settings_.childKeys())
+            if (global.info.count(key.toStdString())) own[key.toStdString()] = settings_.value(key).toString().toStdString();
+        settings_.endGroup();
+        const bool snapshot = own.size() >= global.order.size();
+        if (settings_.contains(group + "/filtro")) own[filter_key] = settings_.value(group + "/filtro").toString().toStdString();
+        // "Ajustes propios para este juego" (menú Sistema) copia todas las opciones: las que son iguales
+        // a las globales no son cambios del usuario.
+        if (snapshot) {
+            auto general = global.values;
+            general[filter_key] = settings_.value("imagen/filtro", 0).toString().toStdString();
+            std::erase_if(own, [&](const auto& kv) { return general[kv.first] == kv.second; });
+        }
+    }
+    CoreOption filter;
+    for (int i = 0; i < Video::FilterCount; ++i) filter.values.push_back(std::to_string(i));
+    global.info[filter_key] = filter;
+    global.values[filter_key] = std::to_string(std::clamp(settings_.value("imagen/filtro", 0).toInt(), 0, Video::FilterCount - 1));
+
+    const RomCache& rom = rom_data(path);
+    GameProperties::Info info;
+    info.icon = rom.icon;
+    info.name = display_title(path);
+    info.console = QString::fromStdString(core.console);
+    info.id = info.console == "DS" ? rom.code : rom.title_id ? QString("%1").arg(rom.title_id, 16, 16, QChar('0')).toUpper() : QString();
+    if (info.id.isEmpty()) info.id = "-";
+    QString file = path;
+    if (Archive::is_archive(path)) {
+        Archive::Entry entry;
+        if (Archive::find_game(path, [this](const QString& n) { return core_for_file(cores_, n.toStdString()) >= 0; }, entry)) file = entry.name;
+    }
+    const QString ext = QFileInfo(file).suffix().toLower();
+    info.format = ext == "3ds" || ext == "cci" ? "NCSD" : ext == "cxi" || ext == "app" ? "NCCH" : ext.toUpper();
+    if (file != path) info.format += " (" + QFileInfo(path).suffix().toLower() + ")";
+    info.size = QLocale().formattedDataSize(QFileInfo(path).size(), 1);
+    info.path = path;
+
+    const QString cheats_file = cheats_path(path);
+    const QList<CheatEntry> cheats = read_cheat_file(cheats_file);
+    GameProperties dialog(info, global, own, cheats, this);
+    if (!opts_.properties_capture.isEmpty()) { // pruebas
+        dialog.show();
+        for (int i = 0; i < dialog.tabs()->count(); ++i) {
+            dialog.tabs()->setCurrentIndex(i);
+            QApplication::processEvents();
+            QString png = opts_.properties_capture;
+            png.replace(".png", QString("_%1.png").arg(i + 1));
+            std::printf("Captura %s: %s\n", dialog.grab().save(png) ? "guardada" : "FALLÓ", png.toUtf8().constData());
+        }
+        return;
+    }
+    if (dialog.exec() != QDialog::Accepted) return;
+
+    own = dialog.own_options();
+    settings_.remove(group);
+    if (!own.empty()) {
+        settings_.setValue(group + "/activo", true);
+        for (const auto& [key, value] : own)
+            settings_.setValue(group + (key == filter_key ? QString("/filtro") : "/opciones/" + QString::fromStdString(key)),
+                               QString::fromStdString(value));
+    }
+    if (dialog.cheats() != cheats && !write_cheat_file(cheats_file, dialog.cheats()))
+        QMessageBox::warning(this, T("Trucos"), T("No se pudo guardar el archivo de trucos:\n") + cheats_file);
+}
+
+void MainWindow::edit_game_settings(const QString& path, const CoreInfo& core) {
+    if (core.name == "Azahar" || core.name == "melonDS") { edit_game_properties(path, core); return; }
+    // Otros núcleos: lista sencilla con las opciones que tengan.
+    EmuSession::OptionList options;
+    std::string error;
+    if (!session_.read_options(core.path, effective_options(core.name, path), options, error)) {
+        QMessageBox::warning(this, T("Ajustes de este juego"), QString::fromStdString(error));
+        return;
+    }
+    const bool own = per_game_active(path);
+    const auto before = options.values;
+    bool reset = false;
+    if (!edit_options(QString(T("Ajustes de %1")).arg(display_title(path)),
+                      own ? T("Este juego tiene sus propios ajustes: lo que cambies aquí no afecta a los demás.")
+                          : T("Ahora usa los ajustes generales. Si cambias algo, este juego tendrá sus propios ajustes."),
+                      options, own ? &reset : nullptr))
+        return;
+    const QString group = per_game_group(path);
+    if (reset) { settings_.remove(group); return; }
+    if (!own) {
+        if (options.values == before) return; // sin cambios: sigue con los generales
+        settings_.setValue(group + "/activo", true);
+        settings_.setValue(group + "/filtro", settings_.value("imagen/filtro", 0).toInt());
+    }
+    for (const std::string& key : options.order)
+        settings_.setValue(group + "/opciones/" + QString::fromStdString(key), QString::fromStdString(options.values[key]));
+}
+
+void MainWindow::edit_game_cheats(const QString& path, const CoreInfo& core) {
+    const QString file = cheats_path(path);
+    CheatsDialog dialog(read_cheat_file(file), QString::fromStdString(core.console), display_title(path), this);
+    if (dialog.exec() == QDialog::Accepted && !write_cheat_file(file, dialog.cheats()))
+        QMessageBox::warning(this, T("Trucos"), T("No se pudo guardar el archivo de trucos:\n") + file);
+}
+
+void MainWindow::install_cia_from_library(const QString& path, const CoreInfo& core) {
+    QStringList files = choose_cia_files();
+    if (files.isEmpty()) return;
+    std::string error;
+    if (!session_.open_installer(core.path, effective_options(core.name, path), error)) {
+        QMessageBox::warning(this, T("Instalar .cia"), QString::fromStdString(error));
+        return;
+    }
+    QStringList report;
+    int installed = install_cia_files(files, report);
+    session_.close_installer();
+    if (installed > 0)
+        QMessageBox::information(this, T("Instalar .cia"),
+                                 report.join("\n") + T("\n\nSe usará la próxima vez que abras el juego."));
+    else
+        QMessageBox::warning(this, T("Instalar .cia"), report.join("\n"));
 }
 
 // Acceso directo que abre larpDs+ con ese juego.

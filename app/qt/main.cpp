@@ -12,6 +12,8 @@
 //   Varios juegos seguidos con --frames se abren uno tras otro.
 
 #include <QApplication>
+#include <QDir>
+#include <QProcess>
 #include <QFile>
 #include <QFileInfo>
 #include <QLibraryInfo>
@@ -54,6 +56,7 @@ bool parse_args(const QStringList& args, LaunchOptions& opt) {
         else if (a == "--rebobinar-durante" && has_next) opt.rewind_ticks = args[++i].toInt();
         else if (a == "--opcion" && has_next)     opt.test_options << args[++i];
         else if (a == "--captura-config" && has_next) opt.config_capture = args[++i];
+        else if (a == "--captura-propiedades" && has_next) opt.properties_capture = args[++i];
         else if (a == "--filtro" && has_next)     opt.filter = args[++i].toInt();
         else if (a == "--separadas")              opt.split = true;
         else if (a == "--motor" && has_next)      opt.graphics_api = args[++i];
@@ -66,6 +69,9 @@ bool parse_args(const QStringList& args, LaunchOptions& opt) {
         else if (a == "--grabar")                 opt.test_record = true;
         else if (a == "--probar-actualizacion")   opt.test_update = true;
         else if (a == "--version-prueba" && has_next) opt.fake_version = args[++i];
+        else if (a == "--dns" && has_next)        opt.dns = args[++i];
+        else if (a == "--sala" && has_next)       opt.test_room = args[++i]; // puerto (crear) o dirección:puerto (entrar)
+        else if (a == "--avance" && has_next)     opt.test_fast = qMax(0.0, args[++i].toDouble());
         else if (a == "--menu-juego")             opt.test_menu = true;
         else if (a == "--idioma" && has_next)     ++i; // ya leído al arrancar
         else if (a == "--cia" && has_next)        opt.test_cia = args[++i];
@@ -116,6 +122,16 @@ int main(int argc, char** argv) {
 
     QApplication app(argc, argv);
     QApplication::setApplicationName("larpDs+");
+
+    // El programa se llamaba MaxDs.exe. Los ZIP publicados llevan todavía una copia con ese nombre, porque
+    // el actualizador de las versiones antiguas la busca y la abre: aquí se pasa a larpDs.exe.
+    {
+        const QFileInfo self(QCoreApplication::applicationFilePath());
+        const QString renamed = self.dir().filePath("larpDs.exe");
+        if (self.completeBaseName().compare("MaxDs", Qt::CaseInsensitive) == 0 && QFile::exists(renamed) &&
+            QProcess::startDetached(renamed, app.arguments().mid(1), QDir::currentPath()))
+            return 0;
+    }
 
     // Tema oscuro para todo el programa (menús, diálogos y biblioteca).
     QApplication::setStyle("Fusion");

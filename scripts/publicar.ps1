@@ -3,7 +3,7 @@
 #   .\scripts\publicar.ps1 -Build .\build\bin -Notas notas.md
 #
 # Antes:
-#   1. Sube la versión en CMakeLists.txt: project(... VERSION x.y.z) y compila (MaxDs.exe y los núcleos).
+#   1. Sube la versión en CMakeLists.txt: project(... VERSION x.y.z) y compila (larpDs.exe y los núcleos).
 #   2. Haz commit de los cambios.
 #   3. Inicia sesión una vez con: gh auth login
 #
@@ -24,8 +24,8 @@ $cmake = Get-Content (Join-Path $raiz 'CMakeLists.txt') -Raw
 if ($cmake -notmatch 'project\(\w+ VERSION (\d+\.\d+\.\d+)') { throw 'No encuentro la versión en CMakeLists.txt' }
 $version = $Matches[1]
 $tag = "v$version"
-$exe = (Get-Item (Join-Path $Build 'MaxDs.exe')).VersionInfo.ProductVersion
-if ($exe -ne $version) { throw "MaxDs.exe es la versión $exe pero CMakeLists.txt dice ${version}: vuelve a compilar." }
+$exe = (Get-Item (Join-Path $Build 'larpDs.exe')).VersionInfo.ProductVersion
+if ($exe -ne $version) { throw "larpDs.exe es la versión $exe pero CMakeLists.txt dice ${version}: vuelve a compilar." }
 foreach ($core in 'melonds_libretro.dll', 'azahar_libretro.dll') {
     if (-not (Test-Path (Join-Path $Build "cores\$core"))) { throw "Falta cores\$core en $Build" }
 }

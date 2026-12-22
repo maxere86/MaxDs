@@ -22,6 +22,7 @@
 #include <QStackedLayout>
 #include <QStandardItemModel>
 #include <QStyledItemDelegate>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -523,6 +524,11 @@ LibraryPage::LibraryPage(QSettings& settings, QWidget* parent) : QWidget(parent)
         b->setAutoExclusive(true);
         b->setStyleSheet(tool_style());
     }
+    auto* reload = new QToolButton(section);
+    reload->setText("⟳");
+    reload->setToolTip(T("Recargar los juegos (Ctrl+R)"));
+    reload->setStyleSheet(tool_style());
+    connect(reload, &QToolButton::clicked, this, &LibraryPage::reload_requested);
     auto* folder = new QToolButton(section);
     folder->setText("📁");
     folder->setToolTip(T("Cambiar la carpeta de juegos"));
@@ -532,6 +538,7 @@ LibraryPage::LibraryPage(QSettings& settings, QWidget* parent) : QWidget(parent)
     sl->addWidget(size_);
     sl->addWidget(grid_button_);
     sl->addWidget(list_button_);
+    sl->addWidget(reload);
     sl->addWidget(folder);
     outer->addWidget(section);
 
@@ -733,6 +740,11 @@ QString LibraryPage::selected_path() const {
 }
 
 void LibraryPage::focus_list() { view_->setFocus(); }
+
+void LibraryPage::show_note(const QString& text) {
+    count_->setText(text);
+    QTimer::singleShot(4000, this, [this, text] { if (count_->text() == text) update_count(); });
+}
 
 void LibraryPage::update_hero() { hero_->set_game(view_->currentIndex()); }
 

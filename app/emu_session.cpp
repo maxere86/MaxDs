@@ -66,11 +66,9 @@ bool EmuSession::create_hw_fb(unsigned w, unsigned h, std::string& error) {
     return true;
 }
 
-bool EmuSession::start(const std::string& core_path, const std::string& game_path, const std::string& console,
-                       const std::map<std::string, std::string>& options, std::string& error) {
-    stop();
-    video.clear_frame();
-
+// Abre la DLL y le da el entorno, sin llegar a retro_init: aquí el núcleo ya declara sus opciones.
+bool EmuSession::open_core(const std::string& core_path, const std::map<std::string, std::string>& options,
+                           std::string& error) {
     // Estado limpio para el núcleo nuevo, con las opciones guardadas por el usuario.
     void* (*loader)(const char*) = core_.env.proc_loader;
     core_.env = CoreEnvState{};
@@ -91,6 +89,48 @@ bool EmuSession::start(const std::string& core_path, const std::string& game_pat
     core_.api.set_audio_sample_batch(on_audio_sample_batch);
     core_.api.set_input_poll(on_input_poll);
     core_.api.set_input_state(on_input_state);
+    return true;
+}
+
+bool EmuSession::read_options(const std::string& core_path, const std::map<std::string, std::string>& saved,
+                              OptionList& out, std::string& error) {
+    if (active_ || !open_core(core_path, saved, error)) return false;
+    out.order = core_.env.option_order;
+    out.info = core_.env.option_info;
+    out.values = core_.env.options;
+    core_.close();
+    return true;
+}
+
+bool EmuSession::open_installer(const std::string& core_path, const std::map<std::string, std::string>& options,
+                                std::string& error) {
+    if (active_ || !open_core(core_path, options, error)) return false;
+    if (!core_.symbol("maxds_install_cia")) {
+        error = I18n::tr("este núcleo no puede instalar archivos .cia");
+        core_.close();
+        return false;
+    }
+    core_.api.init();
+    // Azahar elige su carpeta (saves/Azahar) al principio de retro_load_game. Con una ruta vacía hace
+    // eso y falla al buscar el juego: justo lo que se necesita, sin arrancar nada.
+    retro_game_info none{};
+    none.path = "";
+    if (core_.api.load_game(&none)) core_.api.unload_game();
+    core_.env.message.clear();
+    return true;
+}
+
+void EmuSession::close_installer() {
+    if (active_ || !core_.api.deinit) return;
+    core_.api.deinit();
+    core_.close();
+}
+
+bool EmuSession::start(const std::string& core_path, const std::string& game_path, const std::string& console,
+                       const std::map<std::string, std::string>& options, std::string& error) {
+    stop();
+    video.clear_frame();
+    if (!open_core(core_path, options, error)) return false;
     core_.api.init();
 
     retro_system_info sys{};
@@ -325,4 +365,31 @@ bool EmuSession::load_amiibo(const std::string& path) {
 void EmuSession::remove_amiibo() {
     auto fn = reinterpret_cast<void (*)()>(core_.symbol("maxds_remove_amiibo"));
     if (fn) fn();
+}
+
+bool EmuSession::room_host(const std::string& nick, const std::string& name, int port, const std::string& password,
+                           int slots) {
+    auto fn = reinterpret_cast<bool (*)(const char*, const char*, int, const char*, int)>(core_.symbol("maxds_room_host"));
+    return fn && fn(nick.c_str(), name.c_str(), port, password.c_str(), slots);
+}
+
+bool EmuSession::room_join(const std::string& nick, const std::string& address, int port, const std::string& password) {
+    auto fn = reinterpret_cast<bool (*)(const char*, const char*, int, const char*)>(core_.symbol("maxds_room_join"));
+    return fn && fn(nick.c_str(), address.c_str(), port, password.c_str());
+}
+
+void EmuSession::room_leave() {
+    if (auto fn = reinterpret_cast<void (*)()>(core_.symbol("maxds_room_leave"))) fn();
+}
+
+void EmuSession::room_say(const std::string& message) {
+    if (auto fn = reinterpret_cast<void (*)(const char*)>(core_.symbol("maxds_room_say"))) fn(message.c_str());
+}
+
+std::string EmuSession::room_poll() {
+    auto fn = reinterpret_cast<int (*)(char*, int)>(core_.symbol("maxds_room_poll"));
+    if (!fn) return {};
+    char buffer[16384];
+    const int size = fn(buffer, sizeof buffer);
+    return size > 0 ? std::string(buffer, size_t(size)) : std::string();
 }

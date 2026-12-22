@@ -5,6 +5,7 @@
 #include <QElapsedTimer>
 #include <QPushButton>
 #include <QTimer>
+#include <set>
 #include <vector>
 
 #include "app_config.h"
@@ -16,6 +17,7 @@ class QLabel;
 class QLineEdit;
 class QSlider;
 class QTabWidget;
+class QTimer;
 
 // Botón que, al pulsarlo, espera una tecla y la asigna.
 class KeyCaptureButton : public QPushButton {
@@ -55,6 +57,22 @@ private:
     void refresh_ds_status();
     void set_status(const QString& text);
 
+    // Pestaña Controles
+    QWidget* build_control_cell(int control, const char* name);
+    QWidget* build_profile_bar();
+    QSlider* build_dead_zone(class QVBoxLayout* layout, int AppConfig::*field);
+    void refresh_profiles();
+    void change_profile(int index);
+    QString ask_profile_name(const QString& title, const QString& text);
+    void start_key_capture(int control);
+    void key_done(int control, int key);
+    // "Asignar todo": pide los botones uno detrás de otro.
+    enum class Auto { None, Keys, Pad };
+    void start_auto(Auto what);
+    void next_auto();
+    void cancel_captures();
+    void light_pressed();
+
     // Captura del mando
     enum class Target { None, Control, Hotkey };
     void start_pad_capture(Target target, int index);
@@ -63,6 +81,11 @@ private:
 
     QString effective_dir(const QString& value, const char* fallback) const;
 
+protected:
+    void keyPressEvent(QKeyEvent* e) override;
+    bool eventFilter(QObject* watched, QEvent* e) override; // teclas pulsadas, para iluminar su casilla
+
+private:
     AppConfig cfg_;
     Input& input_;
     QString base_dir_;
@@ -70,6 +93,12 @@ private:
     QTabWidget* tabs_ = nullptr;
     QLabel* status_ = nullptr;
     QLabel* pad_label_ = nullptr;
+    QComboBox* profile_box_ = nullptr;
+    QPushButton* profile_remove_ = nullptr;
+    QSlider *dead_left_ = nullptr, *dead_right_ = nullptr;
+    Auto auto_ = Auto::None;
+    int auto_step_ = 0;
+    std::set<int> keys_down_;
     std::vector<KeyCaptureButton*> key_buttons_;
     std::vector<QPushButton*> pad_buttons_;
     std::vector<QPushButton*> hotkey_buttons_;

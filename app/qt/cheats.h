@@ -18,6 +18,7 @@ struct CheatEntry {
     QString name;
     bool enabled = false;
     QString code; // líneas "XXXXXXXX YYYYYYYY"
+    bool operator==(const CheatEntry&) const = default;
 };
 
 QList<CheatEntry> read_cheat_file(const QString& path);
@@ -25,15 +26,15 @@ bool write_cheat_file(const QString& path, const QList<CheatEntry>& cheats);
 // Deja el código como líneas "XXXXXXXX YYYYYYYY". Devuelve false (y `error`) si no es válido.
 bool normalize_cheat_code(const QString& text, QString& out, QString& error);
 
-class CheatsDialog : public QDialog {
+// Lista de trucos y editor. Se usa en su propia ventana y en las propiedades de los juegos de 3DS.
+class CheatsEditor : public QWidget {
     Q_OBJECT
 public:
-    CheatsDialog(const QList<CheatEntry>& cheats, const QString& console, const QString& game,
-                 QWidget* parent = nullptr);
+    // `start_new`: si no hay ninguno, empezar ya con uno nuevo.
+    CheatsEditor(const QList<CheatEntry>& cheats, const QString& console, bool start_new, QWidget* parent = nullptr);
     QList<CheatEntry> cheats() const { return cheats_; }
-
-protected:
-    void accept() override;
+    // Ordena los códigos y quita los vacíos. false = hay uno con un error (queda seleccionado).
+    bool validate();
 
 private:
     void rebuild_list(int select);
@@ -51,4 +52,18 @@ private:
     QPlainTextEdit* code_ = nullptr;
     QLabel* status_ = nullptr;
     QPushButton* remove_ = nullptr;
+};
+
+class CheatsDialog : public QDialog {
+    Q_OBJECT
+public:
+    CheatsDialog(const QList<CheatEntry>& cheats, const QString& console, const QString& game,
+                 QWidget* parent = nullptr);
+    QList<CheatEntry> cheats() const { return editor_->cheats(); }
+
+protected:
+    void accept() override;
+
+private:
+    CheatsEditor* editor_ = nullptr;
 };

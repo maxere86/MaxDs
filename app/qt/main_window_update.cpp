@@ -277,11 +277,17 @@ void MainWindow::install_update(const QString& tag, const QString& zip_path) {
     int code = QProcess::execute(tar, {"-xf", QDir::toNativeSeparators(zip_path), "-C", QDir::toNativeSeparators(unpacked)});
     if (code != 0) { fail(QString(T("no se pudo descomprimir el ZIP (tar %1)")).arg(code)); return; }
 
-    // 2. Encontrar la carpeta que trae MaxDs.exe (el ZIP la puede tener dentro de otra).
-    QString root;
-    QDirIterator find(unpacked, {"MaxDs.exe"}, QDir::Files, QDirIterator::Subdirectories);
-    if (find.hasNext()) root = QFileInfo(find.next()).absolutePath();
-    if (root.isEmpty()) { fail(T("el ZIP no trae MaxDs.exe")); return; }
+    // 2. Encontrar la carpeta que trae el programa (el ZIP la puede tener dentro de otra).
+    //    MaxDs.exe es el nombre antiguo.
+    QString root, program;
+    for (const char* name : {"larpDs.exe", "MaxDs.exe"}) {
+        QDirIterator find(unpacked, {name}, QDir::Files, QDirIterator::Subdirectories);
+        if (!find.hasNext()) continue;
+        root = QFileInfo(find.next()).absolutePath();
+        program = name;
+        break;
+    }
+    if (root.isEmpty()) { fail(T("el ZIP no trae larpDs.exe")); return; }
 
     // 3. Cerrar el juego (guarda la partida) antes de tocar nada.
     if (session_.active()) back_to_library();
@@ -300,6 +306,8 @@ void MainWindow::install_update(const QString& tag, const QString& zip_path) {
         QString rel = QDir(root).relativeFilePath(src);
         if (is_user_data(rel)) continue;
         QString dst = base.filePath(rel);
+        // La copia con el nombre antiguo solo hace falta donde ya se usaba.
+        if (program == "larpDs.exe" && rel.compare("MaxDs.exe", Qt::CaseInsensitive) == 0 && !QFileInfo::exists(dst)) continue;
         QDir().mkpath(QFileInfo(dst).absolutePath());
         if (QFileInfo::exists(dst)) {
             QString keep = backup.filePath(rel);
@@ -322,6 +330,6 @@ void MainWindow::install_update(const QString& tag, const QString& zip_path) {
 
     // 5. Abrir la versión nueva y cerrar esta.
     if (opts_.test_update) { close(); return; } // pruebas: sin volver a abrir
-    QProcess::startDetached(base.filePath("MaxDs.exe"), {}, base_dir_);
+    QProcess::startDetached(base.filePath(program), {}, base_dir_);
     close();
 }

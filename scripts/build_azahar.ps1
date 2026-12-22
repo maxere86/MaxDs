@@ -72,6 +72,12 @@ void retro_cheat_set(unsigned index, bool enabled, const char* code) {
 $code = [IO.File]::ReadAllText($lr)
 if (-not $code.Contains("==== larpDs+: funciones extra de Azahar ====")) {
     $extras = [IO.File]::ReadAllText((Join-Path $PSScriptRoot "..\cores\azahar_extras\maxds_extras.cpp"))
+    # Las salas necesitan la red encendida mientras el núcleo está abierto.
+    $code = $code.Replace("`r`n", "`n")
+    $code = $code.Replace("void retro_init() {", "static void maxds_network_init();`nstatic void maxds_network_shutdown();`n`nvoid retro_init() {")
+    $code = $code.Replace("    LibRetro::Input::Init();`n}", "    LibRetro::Input::Init();`n    maxds_network_init();`n}")
+    $code = $code.Replace("    delete emu_instance;`n", "    maxds_network_shutdown();`n    delete emu_instance;`n")
+    if ([regex]::Matches($code, "maxds_network_(init|shutdown)\(\);").Count -ne 4) { throw "no se pudieron añadir las salas a Azahar" }
     [IO.File]::WriteAllText($lr, $code.TrimEnd() + "`n`n" + $extras, (New-Object Text.UTF8Encoding $false))
 }
 

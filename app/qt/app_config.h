@@ -4,6 +4,7 @@
 #include <QSettings>
 #include <QString>
 #include <array>
+#include <vector>
 
 #include "input.h"
 
@@ -23,9 +24,24 @@ extern const char* const kDsBiosNames[2];
 extern const char* const kDsLanguageValues[6];
 extern const char* const kDsConsoleValues[2];
 
+// Un juego completo de controles con nombre ("Xbox", "Teclado de Ana"...).
+struct ControlProfile {
+    QString name;
+    std::array<int, CtlCount> keys{};
+    PadMap pad{};
+    int dead_left = 0, dead_right = 0;
+};
+
 struct AppConfig {
     std::array<int, CtlCount> keys{};                 // Qt::Key (0 = sin asignar)
     PadMap pad{};                                     // código del mando (PadCode::kNone = sin asignar)
+    int dead_left = 0, dead_right = 0;                // zona muerta de los sticks, en %
+    // Perfiles de controles. El que se usa (`profile`) está siempre copiado en los campos de arriba.
+    std::vector<ControlProfile> profiles;
+    int profile = 0;
+    void store_profile();        // campos de arriba -> perfil actual
+    void use_profile(int index); // perfil -> campos de arriba
+
     std::array<std::array<int, 2>, HkCount> hotkeys{}; // hasta dos códigos del mando
     int volume = 100;
     bool muted = false;

@@ -18,6 +18,8 @@ enum Control : int {
     CtlL, CtlR, CtlZL, CtlZR,
     CtlStart, CtlSelect,
     CtlStickUp, CtlStickDown, CtlStickLeft, CtlStickRight,
+    CtlCUp, CtlCDown, CtlCLeft, CtlCRight, // C-Stick (New 3DS) y cursor de la pantalla táctil
+    CtlTouch,                              // tocar la pantalla táctil donde está el cursor
     CtlCount
 };
 
@@ -46,6 +48,8 @@ public:
 
     // Mando
     void set_pad_map(const PadMap& map) { pad_map_ = map; }
+    // Zona muerta de cada stick, en % (se suma a la que ya aplique el núcleo).
+    void set_dead_zones(int left, int right) { dead_left_ = left; dead_right_ = right; }
     // Códigos que el juego no debe ver (botones usados en un atajo que se está pulsando).
     void set_suppressed(std::vector<int> codes) { suppressed_ = std::move(codes); }
     // Botones del mando recién pulsados (para moverse por la biblioteca).
@@ -76,6 +80,7 @@ private:
 
     SDL_GameController* pad_ = nullptr;
     PadMap pad_map_ = default_pad_map();
+    int dead_left_ = 0, dead_right_ = 0;
     std::vector<int> suppressed_;
     bool keys_[CtlCount] = {};
     bool nav_prev_[10] = {};

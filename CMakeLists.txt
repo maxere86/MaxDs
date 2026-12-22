@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 # La versión de larpDs+: súbela antes de publicar (scripts/publicar.ps1 lo comprueba).
-project(Emulador VERSION 1.3.0 LANGUAGES C CXX)
+project(Emulador VERSION 1.4.0 LANGUAGES C CXX)
 # Aplicación "larpDs+" en discord.com/developers (estado en Discord; vacío = desactivado). Es público.
 set(MAXDS_DISCORD_ID "1583583324050296834" CACHE STRING "Application ID de Discord")
 configure_file(cmake/maxds_version.h.in "${CMAKE_BINARY_DIR}/generated/maxds_version.h" @ONLY)
@@ -61,6 +61,10 @@ add_executable(emulador WIN32
     app/qt/library_page.cpp
     app/qt/rewind.cpp
     app/qt/cheats.cpp
+    app/qt/game_properties.cpp
+    app/qt/rooms_dialog.cpp
+    app/qt/rooms_dialog.h
+    app/qt/game_properties.h
     app/qt/main_window_extras.cpp
     app/qt/main_window_couch.cpp
     app/qt/main_window_media.cpp
@@ -85,7 +89,7 @@ add_executable(emulador WIN32
     app/crash_handler.cpp
     app/library.cpp
 )
-set_target_properties(emulador PROPERTIES AUTOMOC ON OUTPUT_NAME MaxDs)
+set_target_properties(emulador PROPERTIES AUTOMOC ON OUTPUT_NAME larpDs)
 if(WIN32)
     target_sources(emulador PRIVATE res/MaxDs.rc)
 endif()
@@ -159,13 +163,25 @@ if (BUILD_MELONDS)
         target_compile_definitions(core PRIVATE _USE_MATH_DEFINES)  # M_PI
     endif()
 
+    # Internet (Nintendo WFC): el router virtual que trae melonDS.
+    add_subdirectory("${MELONDS_SOURCE_DIR}/src/net/libslirp" slirp EXCLUDE_FROM_ALL)
+    if (MSVC)
+        target_compile_options(slirp PRIVATE
+            "/FI${CMAKE_CURRENT_SOURCE_DIR}/cores/melonds_libretro/compat/msvc_compat.h"
+            /wd4244 /wd4267 /wd4996)
+    endif()
+
     add_library(melonds_libretro SHARED
         cores/melonds_libretro/libretro.cpp
         cores/melonds_libretro/platform.cpp
         cores/melonds_libretro/local_mp.cpp
+        cores/melonds_libretro/internet.cpp
     )
     target_include_directories(melonds_libretro PRIVATE external/libretro cores/melonds_libretro)
-    target_link_libraries(melonds_libretro PRIVATE core)
+    target_link_libraries(melonds_libretro PRIVATE core slirp)
+    if (WIN32)
+        target_link_libraries(melonds_libretro PRIVATE ws2_32 iphlpapi)
+    endif()
     if (MSVC)
         # Las cabeceras de melonDS necesitan la misma compatibilidad que su código.
         target_compile_options(melonds_libretro PRIVATE

@@ -35,6 +35,8 @@ struct LaunchOptions {
     QString folder;               // carpeta de juegos
     QString screenshot;           // pruebas: captura al terminar cada juego
     QStringList test_options; // pruebas: "clave=valor" aplicadas a mitad de la partida
+    QString test_room;            // pruebas: crear ("24872") o entrar ("127.0.0.1:24872") en una sala
+    QString properties_capture;   // pruebas: capturar cada pestaña de Propiedades del primer juego y salir
     QString config_capture;       // pruebas: capturar cada pestaña de Configuración y salir
     int filter = -1;              // pruebas: filtro de imagen (sin guardarlo)
     bool split = false;
@@ -44,6 +46,8 @@ struct LaunchOptions {
     QString test_cia, test_amiibo; // pruebas: instalar / poner a mitad de partida
     bool test_backup = false;     // pruebas: copia de la partida a mitad de partida
     bool couch = false;           // pruebas: modo sofá (sin guardarlo)
+    QString dns;                       // --dns IP: internet de DS con ese servidor, sin guardarlo (pruebas)
+    double test_fast = -1;             // --avance N: avance rápido a esa velocidad (0 = sin límite), sin guardarla
     bool test_menu = false;       // pruebas: abrir el menú del juego a mitad de partida
     bool test_stick = false;      // pruebas: stick derecho hacia abajo a la derecha
     bool test_shot = false;       // pruebas: captura de pantalla (F12) a mitad de partida
@@ -86,6 +90,7 @@ private:
 
     // Biblioteca y juegos
     void refresh_library();
+    void reload_library(); // a petición del usuario: dice qué ha cambiado
     void choose_folder();
     void open_game_dialog();
     bool launch(const QString& path);
@@ -119,6 +124,7 @@ private:
         QDateTime modified;
         QString title, subtitle, publisher;
         QImage icon;
+        quint64 title_id = 0; // solo 3DS
         QString code;    // código del juego, para la portada automática
     };
     const RomCache& rom_data(const QString& path);
@@ -155,6 +161,9 @@ private:
     void apply_cheats();
     QString cheats_path(const QString& game) const;
     void open_core_options();
+    // Ventana con las opciones de un núcleo; cambia `options.values`. Con `reset` añade el botón
+    // "Usar los ajustes generales" (lo pone a true si se pulsa). false = cancelado.
+    bool edit_options(const QString& title, const QString& note, EmuSession::OptionList& options, bool* reset = nullptr);
     void open_config(ConfigDialog::Page page);
     void apply_config();
     bool process_pad_hotkeys(); // false si el atajo cerró el juego
@@ -169,14 +178,37 @@ private:
     void sync_extra_menus();
     void add_launch_extras(const std::string& core_name, std::map<std::string, std::string>& options);
     void after_launch_extras();
-    QString per_game_group() const;            // grupo de ajustes del juego abierto
-    bool per_game_active() const;
+    static QString per_game_group(const QString& game); // grupo de ajustes de un juego
+    QString per_game_group() const { return per_game_group(current_game_); }
+    bool per_game_active(const QString& game) const;
+    bool per_game_active() const { return per_game_active(current_game_); }
     void set_per_game(bool on);
-    std::map<std::string, std::string> effective_options(const std::string& core_name);
+    std::map<std::string, std::string> effective_options(const std::string& core_name, const QString& game);
     bool reopen_game(const QString& why);      // pregunta y vuelve a abrir el juego
     void choose_gba_cart();
+    // Internet de DS (servidores de fans que sustituyen a Nintendo WFC)
+    void build_online_menu(QMenu* parent);
+    void build_multiplayer_menu(QMenu* menu);
+    void set_online_server(const QString& dns);
+    void sync_online_menu();
+    // Salas de 3DS
+    void open_rooms(int page); // RoomsDialog::Page
+    void poll_room();
+    bool in_room() const { return room_state_ != 0; }
+    class RoomsDialog* rooms_ = nullptr;
+    QTimer room_timer_;
+    int room_state_ = 0; // RoomStatus::State
+    QAction *act_room_create_ = nullptr, *act_room_join_ = nullptr, *act_room_show_ = nullptr, *act_room_leave_ = nullptr;
+    void sync_room_menu();
     void install_cia();
+    QStringList choose_cia_files();
+    int install_cia_files(const QStringList& files, QStringList& report); // cuántos se instalaron
     void run_game_action(const QString& path, GameAction action);
+    // Desde la biblioteca, sin abrir el juego:
+    void edit_game_settings(const QString& path, const CoreInfo& core);
+    void edit_game_properties(const QString& path, const CoreInfo& core);
+    void edit_game_cheats(const QString& path, const CoreInfo& core);
+    void install_cia_from_library(const QString& path, const CoreInfo& core);
     void create_shortcut(const QString& game);
     void insert_amiibo();
     void set_stereo(const QString& mode);
@@ -273,7 +305,7 @@ private:
     QMenu* recent_menu_ = nullptr;
     QMenu* save_menu_ = nullptr;
     QMenu* load_menu_ = nullptr;
-    QAction *act_close_ = nullptr, *act_pause_ = nullptr, *act_reset_ = nullptr, *act_fast_ = nullptr;
+    QAction *act_close_ = nullptr, *act_reload_ = nullptr, *act_pause_ = nullptr, *act_reset_ = nullptr, *act_fast_ = nullptr;
     QAction *act_save_ = nullptr, *act_load_ = nullptr, *act_fullscreen_ = nullptr, *act_swap_ = nullptr;
     QAction *act_core_options_ = nullptr;
     QActionGroup* filter_group_ = nullptr;
@@ -290,6 +322,8 @@ private:
     QElapsedTimer clock_;
     qint64 next_frame_ns_ = 0;
     bool paused_ = false, fast_forward_ = false, fast_hold_ = false, fast_pad_ = false;
+    QActionGroup* online_group_ = nullptr;
+    double fast_speed_ = 0; // cuántas veces más rápido va el avance rápido (0 = sin límite)
     // Rebobinar
     Rewind rewind_;
     QAction* act_rewind_ = nullptr;

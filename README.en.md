@@ -18,9 +18,9 @@ copies of your own games and consoles.
 
 ## Features
 
-- **Library** with covers (downloaded automatically from [GameTDB](https://www.gametdb.com/)), DS / 3DS / ★ Favorites tabs, search (Ctrl+F) and play time.
+- **Library** with covers (downloaded automatically from [GameTDB](https://www.gametdb.com/)), DS / 3DS / ★ Favorites tabs, search (Ctrl+F), reload games (Ctrl+R) and play time.
 - **Compressed games**: .zip, .7z and .rar (and 3DS .zcci / .zcxi).
-- **Save states** in 10 slots, **rewind** (optional) and fast forward.
+- **Save states** in 10 slots, **rewind** (optional) and fast forward at the speed you choose (1.5x to 6x or unlimited).
 - **Controller** (XInput / SDL) with configurable buttons:
   - the right stick moves a cursor over the touch screen;
   - **couch mode** (F10) to do everything with the controller.
@@ -29,9 +29,11 @@ copies of your own games and consoles.
   - OpenGL or Vulkan, upscaled resolution and stereoscopic 3D (anaglyph, side by side…);
   - HD textures, installing updates and DLC (.cia) and amiibo;
   - gyroscope: with the controller's sensors or with right click and drag.
+  - **3DS rooms** (Multiplayer → Create room or Direct connection): the games' local wireless with other people, over a local network or the internet (compatible with Azahar's);
 - **DS**:
   - upscaled 3D (2x to 5x) with the melonDS OpenGL renderer;
-  - **local wireless**: open another window as player 2 (System → Open another player) to play or trade between two saves;
+  - **local wireless**: open another window as player 2 (Multiplayer → Open another player) to play or trade between two saves;
+  - **internet** through fan-made servers (Multiplayer → DS Internet): trades, gifts and online play;
   - DSi mode, GBA slot (Pokémon, etc.) and microphone (real, or hold M to blow).
 - **Cheats**: Action Replay (DS) and Gateway (3DS).
 - **Per-game settings** and automatic **backups** of your save files.
@@ -42,7 +44,7 @@ copies of your own games and consoles.
 
 ## Download
 
-[Releases](../../releases) has a ready-to-use ZIP: unzip it and open `MaxDs.exe`.
+[Releases](../../releases) has a ready-to-use ZIP: unzip it and open `larpDs.exe`.
 It is portable: saves and settings are kept in the same folder.
 
 Requirements: 64-bit Windows 10/11 and a graphics card with OpenGL 4.3 or Vulkan.

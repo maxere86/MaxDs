@@ -2,6 +2,7 @@
 #include "motion.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include "libretro.h"
 
@@ -13,7 +14,8 @@ const int kRetroId[CtlCount] = {
     RETRO_DEVICE_ID_JOYPAD_RIGHT, RETRO_DEVICE_ID_JOYPAD_A,    RETRO_DEVICE_ID_JOYPAD_B,
     RETRO_DEVICE_ID_JOYPAD_X,     RETRO_DEVICE_ID_JOYPAD_Y,    RETRO_DEVICE_ID_JOYPAD_L,
     RETRO_DEVICE_ID_JOYPAD_R,     RETRO_DEVICE_ID_JOYPAD_L2,   RETRO_DEVICE_ID_JOYPAD_R2,
-    RETRO_DEVICE_ID_JOYPAD_START, RETRO_DEVICE_ID_JOYPAD_SELECT, -1, -1, -1, -1,
+    RETRO_DEVICE_ID_JOYPAD_START, RETRO_DEVICE_ID_JOYPAD_SELECT, -1, -1, -1, -1, -1, -1, -1, -1,
+    RETRO_DEVICE_ID_JOYPAD_R3,
 };
 
 } // namespace
@@ -31,6 +33,9 @@ PadMap default_pad_map() {
         button(SDL_CONTROLLER_BUTTON_START),     button(SDL_CONTROLLER_BUTTON_BACK),
         axis(SDL_CONTROLLER_AXIS_LEFTY, true),   axis(SDL_CONTROLLER_AXIS_LEFTY, false),
         axis(SDL_CONTROLLER_AXIS_LEFTX, true),   axis(SDL_CONTROLLER_AXIS_LEFTX, false),
+        axis(SDL_CONTROLLER_AXIS_RIGHTY, true),  axis(SDL_CONTROLLER_AXIS_RIGHTY, false),
+        axis(SDL_CONTROLLER_AXIS_RIGHTX, true),  axis(SDL_CONTROLLER_AXIS_RIGHTX, false),
+        button(SDL_CONTROLLER_BUTTON_RIGHTSTICK),
     };
 }
 
@@ -150,25 +155,25 @@ bool Input::control_down(int control) const {
 bool Input::joypad(unsigned id) const {
     for (int c = 0; c < CtlCount; ++c)
         if (kRetroId[c] == int(id) && control_down(c)) return true;
-    // Pulsar el stick derecho = tocar la pantalla táctil donde está el cursor del stick.
-    if (id == RETRO_DEVICE_ID_JOYPAD_R3) return game_magnitude(PadCode::button(SDL_CONTROLLER_BUTTON_RIGHTSTICK)) >= kActiveThreshold;
     return false;
 }
 
 int16_t Input::analog(unsigned index, unsigned id) const {
-    int value = 0;
-    if (index == RETRO_DEVICE_INDEX_ANALOG_LEFT) {
-        // Stick izquierdo (circle pad de la 3DS): teclas o la entrada asignada del mando.
-        auto mag = [&](int c) { return keys_[c] ? 32767 : game_magnitude(pad_map_[c]); };
-        if (id == RETRO_DEVICE_ID_ANALOG_X) value = mag(CtlStickRight) - mag(CtlStickLeft);
-        else                                value = mag(CtlStickDown) - mag(CtlStickUp);
-    } else if (index == RETRO_DEVICE_INDEX_ANALOG_RIGHT && (test_rx_ || test_ry_)) {
-        value = id == RETRO_DEVICE_ID_ANALOG_X ? test_rx_ : test_ry_;
-    } else if (index == RETRO_DEVICE_INDEX_ANALOG_RIGHT && pad_) {
-        auto axis = id == RETRO_DEVICE_ID_ANALOG_X ? SDL_CONTROLLER_AXIS_RIGHTX : SDL_CONTROLLER_AXIS_RIGHTY;
-        value = SDL_GameControllerGetAxis(pad_, axis);
+    const bool right = index == RETRO_DEVICE_INDEX_ANALOG_RIGHT;
+    if (!right && index != RETRO_DEVICE_INDEX_ANALOG_LEFT) return 0;
+    if (right && (test_rx_ || test_ry_)) return static_cast<int16_t>(id == RETRO_DEVICE_ID_ANALOG_X ? test_rx_ : test_ry_);
+    // Cada dirección: su tecla o la entrada asignada del mando.
+    auto mag = [&](int c) { return keys_[c] ? 32767 : game_magnitude(pad_map_[c]); };
+    const int first = right ? CtlCUp : CtlStickUp; // arriba, abajo, izquierda, derecha
+    const double x = mag(first + 3) - mag(first + 2), y = mag(first + 1) - mag(first);
+    double value = id == RETRO_DEVICE_ID_ANALOG_X ? x : y;
+    const double dead = 32767.0 * std::clamp(right ? dead_right_ : dead_left_, 0, 90) / 100.0;
+    if (dead > 0) { // circular; al salir de ella se empieza desde cero, sin salto
+        const double length = std::hypot(x, y);
+        if (length <= dead) return 0;
+        value *= (length - dead) / (32767.0 - dead) * 32767.0 / length;
     }
-    return static_cast<int16_t>(std::clamp(value, -32767, 32767));
+    return static_cast<int16_t>(std::clamp(value, -32767.0, 32767.0));
 }
 
 int16_t Input::pointer(unsigned id, const ViewRect& vp) const {

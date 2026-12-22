@@ -55,6 +55,7 @@ public:
     void select(const QString& path);
     QString selected_path() const;
     void focus_list();
+    void show_note(const QString& text); // unos segundos en el sitio del contador
 
     // Mando: mover la selección, cambiar de pestaña, jugar.
     void pad_move(int key);       // Qt::Key_Up/Down/Left/Right
@@ -69,6 +70,7 @@ public:
 signals:
     void launch_requested(const QString& path);
     void choose_folder_requested();
+    void reload_requested();
     void set_cover_requested(const QString& path);
     void remove_cover_requested(const QString& path);
     void open_folder_requested(const QString& path);

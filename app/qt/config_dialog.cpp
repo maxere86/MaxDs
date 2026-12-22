@@ -1,6 +1,7 @@
 #include "tr.h"
 #include "config_dialog.h"
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDesktopServices>
@@ -12,9 +13,13 @@
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
+#include <QInputDialog>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
+#include <QMessageBox>
+#include <QSignalBlocker>
 #include <QScrollArea>
 #include <QSlider>
 #include <QTabWidget>
@@ -49,6 +54,15 @@ QLabel* note(const QString& text, QWidget* parent) {
 
 constexpr int kCaptureTimeoutMs = 6000;
 
+// Orden en que "Asignar todo" pide los botones.
+const int kAutoOrder[CtlCount] = {
+    CtlA, CtlB, CtlX, CtlY, CtlUp, CtlDown, CtlLeft, CtlRight, CtlL, CtlR, CtlZL, CtlZR,
+    CtlStickUp, CtlStickDown, CtlStickLeft, CtlStickRight, CtlCUp, CtlCDown, CtlCLeft, CtlCRight,
+    CtlStart, CtlSelect, CtlTouch,
+};
+
+const char* const kPressedStyle = "background: #7c5cff; color: white;";
+
 } // namespace
 
 // ==================================================================== KeyCaptureButton
@@ -71,7 +85,7 @@ bool KeyCaptureButton::event(QEvent* e) {
     if (capturing_ && e->type() == QEvent::KeyPress) {
         auto* k = static_cast<QKeyEvent*>(e);
         if (k->isAutoRepeat()) return true;
-        int key = k->key();
+        int key = k->key() == Qt::Key_Enter ? int(Qt::Key_Return) : k->key(); // como al jugar
         stop_capture();
         if (key == Qt::Key_Escape) emit capture_cancelled();
         else if (key == Qt::Key_Delete) emit key_captured(0);
@@ -118,12 +132,13 @@ ConfigDialog::ConfigDialog(const AppConfig& config, Input& input, const QString&
     buttons->button(QDialogButtonBox::Ok)->setAutoDefault(false);
     buttons->button(QDialogButtonBox::Ok)->setDefault(false);
     connect(buttons, &QDialogButtonBox::accepted, this, [this] {
-        stop_pad_capture();
+        cancel_captures();
+        cfg_.store_profile();
         cfg_.volume = volume_->value();
         cfg_.muted = mute_->isChecked();
         cfg_.ds_bios = ds_bios_->currentIndex();
         cfg_.ds_language = ds_language_->currentIndex();
-    cfg_.ds_dsi = ds_console_->currentIndex() == 1;
+        cfg_.ds_dsi = ds_console_->currentIndex() == 1;
         accept();
     });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
@@ -141,86 +156,331 @@ ConfigDialog::ConfigDialog(const AppConfig& config, Input& input, const QString&
     connect(hotplug, &QTimer::timeout, this, update_pad);
     hotplug->start(250);
     update_pad();
+    auto* lights = new QTimer(this);
+    connect(lights, &QTimer::timeout, this, &ConfigDialog::light_pressed);
+    lights->start(30);
+    qApp->installEventFilter(this);
 
+    refresh_profiles();
     refresh_buttons();
-    resize(720, 640);
+    resize(880, 720);
 }
 
 void ConfigDialog::show_page(Page page) { tabs_->setCurrentIndex(int(page)); }
 
 void ConfigDialog::set_status(const QString& text) { status_->setText(text); }
 
+// ---- Controles, al estilo de Citra: perfiles arriba y los botones por grupos
+
 QWidget* ConfigDialog::build_controls_page() {
+    key_buttons_.assign(CtlCount, nullptr);
+    pad_buttons_.assign(CtlCount, nullptr);
     auto* page = new QWidget(this);
     auto* outer = new QVBoxLayout(page);
+    outer->addWidget(build_profile_bar());
     pad_label_ = new QLabel(page);
     outer->addWidget(pad_label_);
-    outer->addWidget(note(T("Haz clic en una casilla y pulsa la tecla o el botón. Esc cancela; "
-                          "Supr deja la tecla sin asignar. Los cambios se aplican al guardar."), page));
 
-    auto* scroll = new QScrollArea(page);
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    auto* inner = new QWidget(scroll);
-    auto* grid = new QGridLayout(inner);
-    auto* h0 = new QLabel(T("<b>Botón de la consola</b>"), inner);
-    auto* h1 = new QLabel("<b>" + T("Teclado") + "</b>", inner);
-    auto* h2 = new QLabel("<b>" + T("Mando") + "</b>", inner);
-    grid->addWidget(h0, 0, 0);
-    grid->addWidget(h1, 0, 1);
-    grid->addWidget(h2, 0, 2);
-    for (int i = 0; i < CtlCount; ++i) {
-        grid->addWidget(new QLabel(T(kControlInfo[i].name), inner), i + 1, 0);
-
-        auto* kb = new KeyCaptureButton(inner);
-        kb->setMinimumWidth(170);
-        connect(kb, &QPushButton::clicked, this, [this, kb] {
-            stop_pad_capture();
-            for (auto* other : key_buttons_) if (other != kb) other->stop_capture();
-            refresh_buttons();
-            kb->start_capture();
-        });
-        connect(kb, &KeyCaptureButton::key_captured, this, [this, i](int key) {
-            if (key != 0 && reserved_key(key)) {
-                set_status(QString(T("La tecla %1 ya es un atajo del programa; elige otra.")).arg(key_name(key)));
-            } else {
-                if (key != 0)
-                    for (int j = 0; j < CtlCount; ++j)
-                        if (j != i && cfg_.keys[j] == key) {
-                            cfg_.keys[j] = 0;
-                            set_status(QString(T("%1 estaba en «%2»: ese botón queda sin tecla."))
-                                           .arg(key_name(key), T(kControlInfo[j].name)));
-                        }
-                cfg_.keys[i] = key;
-            }
-            refresh_buttons();
-        });
-        connect(kb, &KeyCaptureButton::capture_cancelled, this, &ConfigDialog::refresh_buttons);
-        key_buttons_.push_back(kb);
-        grid->addWidget(kb, i + 1, 1);
-
-        auto* pb = new QPushButton(inner);
-        pb->setMinimumWidth(170);
-        connect(pb, &QPushButton::clicked, this, [this, i] { start_pad_capture(Target::Control, i); });
-        pad_buttons_.push_back(pb);
-        grid->addWidget(pb, i + 1, 2);
+    struct Cell { int control; const char* name; };
+    struct Group { const char* title; Cell cells[4]; };
+    const Group groups[] = {
+        {N("Botones"), {{CtlA, "A"}, {CtlB, "B"}, {CtlX, "X"}, {CtlY, "Y"}}},
+        {N("Cruceta"), {{CtlUp, N("Arriba")}, {CtlDown, N("Abajo")}, {CtlLeft, N("Izquierda")}, {CtlRight, N("Derecha")}}},
+        {N("Gatillos"), {{CtlL, "L"}, {CtlR, "R"}, {CtlZL, N("ZL (solo 3DS)")}, {CtlZR, N("ZR (solo 3DS)")}}},
+        {N("Stick (3DS)"), {{CtlStickUp, N("Arriba")}, {CtlStickDown, N("Abajo")}, {CtlStickLeft, N("Izquierda")}, {CtlStickRight, N("Derecha")}}},
+        {N("C-Stick y cursor táctil"), {{CtlCUp, N("Arriba")}, {CtlCDown, N("Abajo")}, {CtlCLeft, N("Izquierda")}, {CtlCRight, N("Derecha")}}},
+        {N("Otros"), {{CtlStart, "Start"}, {CtlSelect, "Select"}, {CtlTouch, N("Tocar con el cursor")}, {-1, nullptr}}},
+    };
+    auto* grid = new QGridLayout;
+    int n = 0;
+    for (const Group& g : groups) {
+        auto* box = new QGroupBox(T(g.title), page);
+        auto* column = new QVBoxLayout(box);
+        auto* cells = new QGridLayout;
+        for (int i = 0; i < 4; ++i)
+            if (g.cells[i].control >= 0) cells->addWidget(build_control_cell(g.cells[i].control, g.cells[i].name), i / 2, i % 2);
+        cells->setColumnStretch(0, 1);
+        cells->setColumnStretch(1, 1);
+        column->addLayout(cells);
+        if (g.cells[0].control == CtlStickUp) dead_left_ = build_dead_zone(column, &AppConfig::dead_left);
+        if (g.cells[0].control == CtlCUp) dead_right_ = build_dead_zone(column, &AppConfig::dead_right);
+        column->addStretch(1);
+        grid->addWidget(box, n / 3, n % 3);
+        grid->setColumnStretch(n % 3, 1);
+        ++n;
     }
-    grid->setColumnStretch(3, 1);
-    scroll->setWidget(inner);
-    outer->addWidget(scroll, 1);
+    outer->addLayout(grid);
+    outer->addStretch(1);
 
     auto* row = new QHBoxLayout();
-    auto* reset_keys = new QPushButton(T("Teclado predeterminado"), page);
-    auto* reset_pad = new QPushButton(T("Mando predeterminado"), page);
-    connect(reset_keys, &QPushButton::clicked, this, [this] { cfg_.keys = AppConfig::default_keys(); refresh_buttons(); });
-    connect(reset_pad, &QPushButton::clicked, this, [this] { cfg_.pad = default_pad_map(); refresh_buttons(); });
-    row->addWidget(reset_keys);
-    row->addWidget(reset_pad);
+    auto add = [&](const QString& text, auto action) {
+        auto* b = new QPushButton(text, page);
+        b->setAutoDefault(false);
+        connect(b, &QPushButton::clicked, this, action);
+        row->addWidget(b);
+        return b;
+    };
+    add(T("Asignar todo el teclado"), [this] { start_auto(Auto::Keys); });
+    add(T("Asignar todo el mando"), [this] { start_auto(Auto::Pad); });
     row->addStretch(1);
+    add(T("Borrar todo"), [this] {
+        cancel_captures();
+        cfg_.keys.fill(0);
+        cfg_.pad.fill(PadCode::kNone);
+        refresh_buttons();
+    });
+    add(T("Predeterminado"), [this] {
+        cancel_captures();
+        cfg_.keys = AppConfig::default_keys();
+        cfg_.pad = default_pad_map();
+        cfg_.dead_left = cfg_.dead_right = 0;
+        refresh_buttons();
+    });
     outer->addLayout(row);
-    outer->addWidget(note(T("El stick derecho del mando va siempre al C-Stick de la New 3DS. "
-                          "El ratón hace de pantalla táctil."), page));
+    outer->addWidget(note(T("Haz clic en una casilla y pulsa la tecla (arriba) o el botón del mando (abajo). Esc cancela. "
+                          "Clic derecho: borrar o volver al valor de fábrica. Lo que pulses se ilumina. "
+                          "El ratón siempre toca la pantalla táctil."), page));
     return page;
+}
+
+QWidget* ConfigDialog::build_control_cell(int control, const char* name) {
+    auto* cell = new QWidget;
+    auto* layout = new QVBoxLayout(cell);
+    layout->setContentsMargins(0, 0, 0, 4);
+    layout->setSpacing(2);
+    auto* label = new QLabel(T(name), cell);
+    label->setAlignment(Qt::AlignCenter);
+    layout->addWidget(label);
+
+    auto* kb = new KeyCaptureButton(cell);
+    auto* pb = new QPushButton(cell);
+    key_buttons_[size_t(control)] = kb;
+    pad_buttons_[size_t(control)] = pb;
+    for (QPushButton* b : {static_cast<QPushButton*>(kb), pb}) {
+        b->setAutoDefault(false);
+        b->setMinimumWidth(112);
+        b->setContextMenuPolicy(Qt::CustomContextMenu);
+        layout->addWidget(b);
+        const bool keyboard = b == kb;
+        connect(b, &QWidget::customContextMenuRequested, this, [this, b, control, keyboard](const QPoint& at) {
+            cancel_captures();
+            QMenu menu(this);
+            QAction* clear = menu.addAction(T("Borrar"));
+            QAction* reset = menu.addAction(T("Valor de fábrica"));
+            QAction* chosen = menu.exec(b->mapToGlobal(at));
+            if (!chosen) return;
+            const size_t c = size_t(control);
+            if (keyboard) {
+                key_done(control, chosen == clear ? 0 : AppConfig::default_keys()[c]);
+                return;
+            }
+            const int code = chosen == reset ? default_pad_map()[c] : PadCode::kNone;
+            for (int& other : cfg_.pad) if (other == code) other = PadCode::kNone;
+            cfg_.pad[c] = code;
+            refresh_buttons();
+        });
+    }
+    connect(kb, &QPushButton::clicked, this, [this, control] { cancel_captures(); start_key_capture(control); });
+    connect(kb, &KeyCaptureButton::key_captured, this, [this, control](int key) { key_done(control, key); });
+    connect(kb, &KeyCaptureButton::capture_cancelled, this, [this] {
+        if (auto_ == Auto::Keys) { auto_ = Auto::None; set_status(QString()); }
+        refresh_buttons();
+    });
+    connect(pb, &QPushButton::clicked, this, [this, control] { cancel_captures(); start_pad_capture(Target::Control, control); });
+    return cell;
+}
+
+QSlider* ConfigDialog::build_dead_zone(QVBoxLayout* layout, int AppConfig::*field) {
+    auto* row = new QHBoxLayout;
+    auto* name = new QLabel(T("Zona muerta"));
+    auto* slider = new QSlider(Qt::Horizontal);
+    auto* value = new QLabel("0 %");
+    slider->setRange(0, 50);
+    slider->setFocusPolicy(Qt::TabFocus); // y las flechas moverían la barra
+    slider->setToolTip(T("Súbela si el personaje se mueve solo. Se suma a la pequeña zona muerta que ya aplica cada consola."));
+    value->setMinimumWidth(36);
+    value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    connect(slider, &QSlider::valueChanged, this, [this, value, field](int v) {
+        cfg_.*field = v;
+        value->setText(QString("%1 %").arg(v));
+    });
+    row->addWidget(name);
+    row->addWidget(slider, 1);
+    row->addWidget(value);
+    layout->addLayout(row);
+    return slider;
+}
+
+// ---- Perfiles
+
+QWidget* ConfigDialog::build_profile_bar() {
+    auto* bar = new QWidget;
+    auto* row = new QHBoxLayout(bar);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->addWidget(new QLabel(T("Perfil:")));
+    profile_box_ = new QComboBox;
+    profile_box_->setFocusPolicy(Qt::TabFocus); // con el foco, pulsar una letra cambiaría de perfil
+    connect(profile_box_, &QComboBox::activated, this, &ConfigDialog::change_profile);
+    row->addWidget(profile_box_, 1);
+    auto add = [&](const QString& text, auto action) {
+        auto* b = new QPushButton(text);
+        b->setAutoDefault(false);
+        connect(b, &QPushButton::clicked, this, action);
+        row->addWidget(b);
+        return b;
+    };
+    add(T("Nuevo…"), [this] { // empieza como una copia del actual
+        QString name = ask_profile_name(T("Perfil nuevo"), QString());
+        if (name.isEmpty()) return;
+        cfg_.store_profile();
+        ControlProfile copy = cfg_.profiles[size_t(cfg_.profile)];
+        copy.name = name;
+        cfg_.profiles.push_back(copy);
+        cfg_.use_profile(int(cfg_.profiles.size()) - 1);
+        refresh_profiles();
+        refresh_buttons();
+    });
+    add(T("Renombrar…"), [this] {
+        QString& current = cfg_.profiles[size_t(cfg_.profile)].name;
+        QString name = ask_profile_name(T("Renombrar perfil"), current);
+        if (!name.isEmpty()) current = name;
+        refresh_profiles();
+    });
+    profile_remove_ = add(T("Borrar"), [this] {
+        cancel_captures();
+        if (cfg_.profiles.size() < 2) return;
+        if (QMessageBox::question(this, T("Borrar perfil"),
+                QString(T("¿Borrar el perfil «%1»?")).arg(cfg_.profiles[size_t(cfg_.profile)].name)) != QMessageBox::Yes) return;
+        cfg_.profiles.erase(cfg_.profiles.begin() + cfg_.profile);
+        cfg_.use_profile(std::min(cfg_.profile, int(cfg_.profiles.size()) - 1));
+        refresh_profiles();
+        refresh_buttons();
+    });
+    return bar;
+}
+
+QString ConfigDialog::ask_profile_name(const QString& title, const QString& text) {
+    cancel_captures();
+    bool ok = false;
+    QString name = QInputDialog::getText(this, title, T("Nombre:"), QLineEdit::Normal, text, &ok).trimmed();
+    if (!ok || name.isEmpty() || name == text) return QString();
+    for (const ControlProfile& p : cfg_.profiles)
+        if (p.name.compare(name, Qt::CaseInsensitive) == 0 && p.name != text) {
+            QMessageBox::information(this, title, T("Ya hay un perfil con ese nombre."));
+            return QString();
+        }
+    return name;
+}
+
+void ConfigDialog::refresh_profiles() {
+    QSignalBlocker block(profile_box_);
+    profile_box_->clear();
+    for (const ControlProfile& p : cfg_.profiles) profile_box_->addItem(p.name);
+    profile_box_->setCurrentIndex(cfg_.profile);
+    profile_remove_->setEnabled(cfg_.profiles.size() > 1);
+}
+
+void ConfigDialog::change_profile(int index) {
+    cancel_captures();
+    cfg_.store_profile();
+    cfg_.use_profile(index);
+    set_status(QString());
+    refresh_buttons();
+}
+
+// ---- Asignar
+
+void ConfigDialog::cancel_captures() {
+    auto_ = Auto::None;
+    stop_pad_capture();
+    for (auto* kb : key_buttons_) kb->stop_capture();
+    set_status(QString());
+    refresh_buttons();
+}
+
+void ConfigDialog::start_key_capture(int control) { key_buttons_[size_t(control)]->start_capture(); }
+
+void ConfigDialog::key_done(int control, int key) {
+    if (key != 0 && reserved_key(key)) {
+        set_status(QString(T("La tecla %1 ya es un atajo del programa; elige otra.")).arg(key_name(key)));
+        if (auto_ == Auto::Keys) start_key_capture(control); // se vuelve a pedir
+        refresh_buttons();
+        return;
+    }
+    if (auto_ == Auto::None) set_status(QString());
+    if (key != 0)
+        for (int j = 0; j < CtlCount; ++j)
+            if (j != control && cfg_.keys[size_t(j)] == key) {
+                cfg_.keys[size_t(j)] = 0;
+                if (auto_ == Auto::None)
+                    set_status(QString(T("%1 estaba en «%2»: ese botón queda sin tecla.")).arg(key_name(key), T(kControlInfo[j].name)));
+            }
+    cfg_.keys[size_t(control)] = key;
+    refresh_buttons();
+    if (auto_ == Auto::Keys) { ++auto_step_; next_auto(); }
+}
+
+void ConfigDialog::start_auto(Auto what) {
+    cancel_captures();
+    if (what == Auto::Pad && !input_.has_pad()) { set_status(T("Conecta un mando para asignar sus botones.")); return; }
+    auto_ = what;
+    auto_step_ = 0;
+    next_auto();
+}
+
+void ConfigDialog::next_auto() {
+    if (auto_step_ >= CtlCount) {
+        auto_ = Auto::None;
+        set_status(T("Listo: todos los botones asignados. Pulsa Guardar para usarlos."));
+        return;
+    }
+    const int control = kAutoOrder[auto_step_];
+    if (auto_ == Auto::Keys) start_key_capture(control);
+    else start_pad_capture(Target::Control, control);
+    set_status(QString(auto_ == Auto::Keys ? T("%1 de %2: pulsa la tecla para «%3». Supr la deja vacía; Esc termina.")
+                                           : T("%1 de %2: pulsa el botón del mando para «%3». Esc termina."))
+                   .arg(auto_step_ + 1).arg(int(CtlCount)).arg(T(kControlInfo[control].name)));
+}
+
+// Lo que se pulsa en el teclado o en el mando se ve al momento en su casilla.
+void ConfigDialog::light_pressed() {
+    if (tabs_->currentIndex() != PageControls) return;
+    if (pad_target_ == Target::None) input_.poll_pad();
+    for (int i = 0; i < CtlCount; ++i) {
+        QPushButton* b = pad_buttons_[size_t(i)];
+        const QString style = pad_target_ == Target::None && input_.active(cfg_.pad[size_t(i)]) ? kPressedStyle : "";
+        if (b->styleSheet() != style) b->setStyleSheet(style);
+        KeyCaptureButton* k = key_buttons_[size_t(i)];
+        const QString key_style = !k->capturing() && keys_down_.count(cfg_.keys[size_t(i)]) ? kPressedStyle : "";
+        if (k->styleSheet() != key_style) k->setStyleSheet(key_style);
+    }
+}
+
+bool ConfigDialog::eventFilter(QObject* watched, QEvent* e) {
+    if (watched == this && (e->type() == QEvent::WindowDeactivate || e->type() == QEvent::Hide)) keys_down_.clear();
+    const bool press = e->type() == QEvent::KeyPress;
+    if ((!press && e->type() != QEvent::KeyRelease) || !watched->isWidgetType() ||
+        static_cast<QWidget*>(watched)->window() != this || tabs_->currentIndex() != PageControls)
+        return QDialog::eventFilter(watched, e);
+    auto* k = static_cast<QKeyEvent*>(e);
+    const int key = k->key() == Qt::Key_Enter ? int(Qt::Key_Return) : k->key();
+    if (!press) {
+        if (!k->isAutoRepeat()) keys_down_.erase(key);
+        return QDialog::eventFilter(watched, e);
+    }
+    for (auto* b : key_buttons_)
+        if (b->capturing()) return QDialog::eventFilter(watched, e);
+    if (std::find(cfg_.keys.begin(), cfg_.keys.end(), key) == cfg_.keys.end()) return QDialog::eventFilter(watched, e);
+    keys_down_.insert(key);
+    // Una tecla asignada solo se ilumina: que las flechas o el espacio no muevan ni pulsen nada
+    // (salvo en la barra de zona muerta y en la lista de perfiles).
+    if (qobject_cast<QSlider*>(watched) || qobject_cast<QComboBox*>(watched)) return QDialog::eventFilter(watched, e);
+    return true;
+}
+
+void ConfigDialog::keyPressEvent(QKeyEvent* e) {
+    if (e->key() == Qt::Key_Escape && pad_target_ != Target::None) { cancel_captures(); return; } // no cerrar la ventana
+    QDialog::keyPressEvent(e);
 }
 
 QWidget* ConfigDialog::build_hotkeys_page() {
@@ -421,9 +681,11 @@ void ConfigDialog::refresh_ds_status() {
 
 void ConfigDialog::refresh_buttons() {
     for (int i = 0; i < CtlCount; ++i) {
-        if (!key_buttons_[i]->capturing()) key_buttons_[i]->setText(key_name(cfg_.keys[i]));
-        if (!(pad_target_ == Target::Control && pad_index_ == i)) pad_buttons_[i]->setText(pad_code_name(cfg_.pad[i]));
+        if (!key_buttons_[i]->capturing()) key_buttons_[i]->setText(QString::fromUtf8("⌨  ") + key_name(cfg_.keys[i]));
+        if (!(pad_target_ == Target::Control && pad_index_ == i)) pad_buttons_[i]->setText(QString::fromUtf8("🎮  ") + pad_code_name(cfg_.pad[i]));
     }
+    dead_left_->setValue(cfg_.dead_left);
+    dead_right_->setValue(cfg_.dead_right);
     for (int i = 0; i < HkCount; ++i)
         if (!(pad_target_ == Target::Hotkey && pad_index_ == i)) hotkey_buttons_[i]->setText(hotkey_name(cfg_.hotkeys[i]));
     auto show = [this](QLineEdit* e, const QString& v, const char* fb) {
@@ -467,6 +729,7 @@ void ConfigDialog::stop_pad_capture() {
 void ConfigDialog::pad_tick() {
     input_.poll_pad();
     if (pad_clock_.elapsed() > kCaptureTimeoutMs) {
+        auto_ = Auto::None;
         stop_pad_capture();
         set_status(T("No se pulsó nada: sin cambios."));
         refresh_buttons();
@@ -483,13 +746,14 @@ void ConfigDialog::pad_tick() {
         for (int j = 0; j < CtlCount; ++j)
             if (j != pad_index_ && cfg_.pad[j] == code) {
                 cfg_.pad[j] = PadCode::kNone;
-                set_status(QString(T("%1 estaba en «%2»: ese botón queda sin asignar en el mando."))
+                if (auto_ == Auto::None) set_status(QString(T("%1 estaba en «%2»: ese botón queda sin asignar en el mando."))
                                .arg(pad_code_name(code), T(kControlInfo[j].name)));
             }
         if (status_->text() == T("Esperando el mando (6 segundos)…")) set_status(QString());
         cfg_.pad[pad_index_] = code;
         stop_pad_capture();
         refresh_buttons();
+        if (auto_ == Auto::Pad) { ++auto_step_; next_auto(); }
         return;
     }
     // Atajo: se recogen los botones (hasta dos, en el orden en que se pulsan) hasta soltarlo todo.

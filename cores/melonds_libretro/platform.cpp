@@ -6,6 +6,7 @@
 #include "Platform.h"
 #include "SPI_Firmware.h"
 #include "melonds_state.h"
+#include "internet.h"
 #include "local_mp.h"
 
 #include <chrono>
@@ -272,7 +273,7 @@ void WriteGBASave(const u8* savedata, u32 savelen, u32 writeoffset, u32 writelen
     g_melon.gba_save_dirty = true;
     g_melon.gba_save_changed_ms = melon_now_ms();
 }
-void WriteFirmware(const Firmware&, u32, u32, void*) {}          // el firmware no se modifica en disco
+void WriteFirmware(const Firmware& firmware, u32, u32, void*) { melon_save_wifi(firmware); } // firmware.bin nunca se toca
 void WriteDateTime(int, int, int, int, int, int, void*) {}       // usamos siempre la hora del PC
 
 // ------------------------------------------------------------------ Multijugador local (entre ventanas: local_mp.cpp)
@@ -285,9 +286,9 @@ int MP_SendReply(u8* data, int len, u64 ts, u16 aid, void*) { return LocalMP::se
 int MP_SendAck(u8* data, int len, u64 ts, void*) { return LocalMP::send_ack(data, len, ts); }
 int MP_RecvHostPacket(u8* data, u64* ts, void*) { return LocalMP::recv_host_packet(data, ts); }
 u16 MP_RecvReplies(u8* data, u64 ts, u16 aidmask, void*) { return LocalMP::recv_replies(data, ts, aidmask); }
-// Internet por wifi (Nintendo WFC): no.
-int Net_SendPacket(u8*, int len, void*) { return len; }
-int Net_RecvPacket(u8*, void*) { return 0; }
+// Internet por wifi (Nintendo WFC): internet.cpp. Apagado, no sale nada.
+int Net_SendPacket(u8* data, int len, void*) { return Internet::send(data, len); }
+int Net_RecvPacket(u8* data, void*) { return Internet::receive(data); }
 
 // ------------------------------------------------------------------ Cámara y micrófono (silencio / negro)
 void Camera_Start(int, void*) {}

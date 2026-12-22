@@ -18,9 +18,9 @@ de tus propios juegos y consolas.
 
 ## Funciones
 
-- **Biblioteca** con portadas (se descargan solas de [GameTDB](https://www.gametdb.com/)), pestañas DS / 3DS / ★ Favoritos, búsqueda (Ctrl+F) y tiempo jugado.
+- **Biblioteca** con portadas (se descargan solas de [GameTDB](https://www.gametdb.com/)), pestañas DS / 3DS / ★ Favoritos, búsqueda (Ctrl+F), recargar los juegos (Ctrl+R) y tiempo jugado.
 - **Juegos comprimidos**: .zip, .7z y .rar (y los .zcci / .zcxi de 3DS).
-- **Estados guardados** en 10 ranuras, **rebobinar** (opcional) y avance rápido.
+- **Estados guardados** en 10 ranuras, **rebobinar** (opcional) y avance rápido con velocidad a elegir (1.5x a 6x o sin límite).
 - **Mando** (XInput / SDL) con botones configurables:
   - el stick derecho mueve un cursor por la pantalla táctil;
   - **modo sofá** (F10) para manejar todo con el mando.
@@ -29,9 +29,11 @@ de tus propios juegos y consolas.
   - OpenGL o Vulkan, resolución aumentada y 3D estereoscópico (anaglifo, lado a lado…);
   - texturas HD, instalación de actualizaciones y DLC (.cia) y amiibo;
   - giroscopio: con los sensores del mando o con clic derecho y arrastrar.
+  - **salas de 3DS** (Multijugador → Crear sala o Conexión directa): el inalámbrico local de los juegos con otras personas, por red local o internet (compatibles con las de Azahar);
 - **DS**:
   - resolución aumentada (2x a 5x) del 3D con el renderizador OpenGL de melonDS;
-  - **inalámbrico local**: abre otra ventana como jugador 2 (Sistema → Abrir otro jugador) para jugar o intercambiar entre dos partidas;
+  - **inalámbrico local**: abre otra ventana como jugador 2 (Multijugador → Abrir otro jugador) para jugar o intercambiar entre dos partidas;
+  - **internet** con servidores de fans (Multijugador → Internet de DS): intercambios, regalos y juego en línea;
   - modo DSi, ranura GBA (Pokémon, etc.) y micrófono (real, o mantener M para soplar).
 - **Trucos**: Action Replay (DS) y Gateway (3DS).
 - **Ajustes propios por juego** y **copias de seguridad** automáticas de las partidas.
@@ -42,7 +44,7 @@ de tus propios juegos y consolas.
 
 ## Descargar
 
-En [Releases](../../releases) hay un ZIP listo para usar: descomprímelo y abre `MaxDs.exe`.
+En [Releases](../../releases) hay un ZIP listo para usar: descomprímelo y abre `larpDs.exe`.
 Es portable: las partidas y los ajustes se guardan en la misma carpeta.
 
 Requisitos: Windows 10/11 de 64 bits y una tarjeta gráfica con OpenGL 4.3 o Vulkan.
@@ -70,7 +72,7 @@ cmake --build build --config Release --target emulador melonds_libretro --parall
 .\scripts\publicar.ps1 -Build .\build\bin -Notas notas.md
 ```
 
-El programa queda en `build\bin\MaxDs.exe`.
+El programa queda en `build\bin\larpDs.exe`.
 
 ### Estructura
 

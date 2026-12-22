@@ -3,6 +3,7 @@
 #include "discord.h"
 #include "main_window.h"
 #include "maxds_version.h"
+#include "rooms_dialog.h"
 
 #include <QApplication>
 #include <QCloseEvent>
@@ -10,6 +11,7 @@
 #include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QProcess>
+#include <QSet>
 #include <QUrl>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -164,6 +166,13 @@ bool MainWindow::init(QString& error) {
         });
         return true;
     }
+    if (!opts_.properties_capture.isEmpty() && !opts_.games.isEmpty()) {
+        QTimer::singleShot(300, this, [this] {
+            run_game_action(opts_.games.front(), GameAction::Settings);
+            close();
+        });
+        return true;
+    }
     if (opts_.couch) set_couch_mode(true, false); // pruebas: sin guardarlo
     else if (opts_.frames <= 0 && settings_.value("sofa/activo", false).toBool()) set_couch_mode(true);
     claim_player_number();
@@ -189,6 +198,7 @@ void MainWindow::build_library_page() {
     library_page_ = new LibraryPage(settings_, stack_);
     connect(library_page_, &LibraryPage::launch_requested, this, [this](const QString& p) { launch(p); });
     connect(library_page_, &LibraryPage::choose_folder_requested, this, &MainWindow::choose_folder);
+    connect(library_page_, &LibraryPage::reload_requested, this, &MainWindow::reload_library);
     connect(library_page_, &LibraryPage::set_cover_requested, this, &MainWindow::set_cover);
     connect(library_page_, &LibraryPage::remove_cover_requested, this, &MainWindow::remove_cover);
     connect(library_page_, &LibraryPage::open_folder_requested, this, [](const QString& p) {
@@ -214,6 +224,7 @@ void MainWindow::build_menus() {
     recent_menu_ = file->addMenu(T("Juegos &recientes"));
     file->addSeparator();
     add_action(file, T("Elegir &carpeta de juegos…"), {}, &MainWindow::choose_folder);
+    act_reload_ = add_action(file, T("Recargar los &juegos de la biblioteca"), QKeySequence("Ctrl+R"), &MainWindow::reload_library);
     connect(file->addAction(T("Recuperar juegos quitados de la biblioteca")), &QAction::triggered, this, [this] {
         settings_.remove("biblioteca/ocultos");
         if (!session_.active()) refresh_library();
@@ -270,9 +281,30 @@ void MainWindow::build_menus() {
         fast_forward_ = on;
         if (!on) next_frame_ns_ = clock_.nsecsElapsed();
     });
+    // La misma velocidad vale para el menú, Tab y el botón del mando.
+    QMenu* speeds = system->addMenu(T("&Velocidad del avance rápido"));
+    auto* speed_group = new QActionGroup(this);
+    fast_speed_ = settings_.value("avance_rapido/velocidad", 0).toDouble();
+    QAction* unlimited = nullptr;
+    for (double s : {1.5, 2.0, 3.0, 4.0, 6.0, 0.0}) {
+        if (s == 0) speeds->addSeparator();
+        QString name = s == 0 ? QString(T("Sin límite (lo que dé el PC)")) : QString("%1x").arg(s);
+        QAction* a = speeds->addAction(name);
+        a->setCheckable(true);
+        a->setChecked(s == fast_speed_);
+        if (s == 0) unlimited = a;
+        speed_group->addAction(a);
+        connect(a, &QAction::triggered, this, [this, s, name] {
+            fast_speed_ = s;
+            next_frame_ns_ = clock_.nsecsElapsed();
+            settings_.setValue("avance_rapido/velocidad", s);
+            if (session_.active()) show_message(QString(T("Avance rápido: %1")).arg(name));
+        });
+    }
+    if (!speed_group->checkedAction()) { fast_speed_ = 0; unlimited->setChecked(true); }
+    if (opts_.test_fast >= 0) { fast_speed_ = opts_.test_fast; fast_forward_ = true; }
     system->addSeparator();
     act_cheats_ = add_action(system, T("&Trucos…"), QKeySequence("Ctrl+T"), &MainWindow::open_cheats);
-    add_action(system, T("Abrir otro &jugador (inalámbrico local de DS)…"), {}, &MainWindow::open_player_window);
     act_rewind_ = system->addAction(T("Activar &rebobinar (mantén R para usarlo)"));
     act_rewind_->setCheckable(true);
     act_rewind_->setChecked(settings_.value("rebobinar/activo", false).toBool());
@@ -285,6 +317,8 @@ void MainWindow::build_menus() {
 
     build_system_extras(system);
     build_media_menu(system);
+
+    build_multiplayer_menu(menuBar()->addMenu(T("&Multijugador")));
 
     // ---- Ver
     QMenu* view = menuBar()->addMenu(T("&Ver"));
@@ -426,6 +460,7 @@ const MainWindow::RomCache& MainWindow::rom_data(const QString& path) {
     RomInfo info;
     if (Archive::is_archive(path)) read_archive_info(path, info);
     else read_rom_info(path.toStdString(), info);
+    e.title_id = info.title_id;
     if (!info.title.empty() || !info.game_code.empty()) {
         e.title = QString::fromStdString(info.title);
         e.subtitle = QString::fromStdString(info.subtitle);
@@ -533,6 +568,24 @@ void MainWindow::refresh_library() {
         library_page_->select(settings_.value("ultimo_juego").toString());
         first_refresh_ = false;
     }
+}
+
+void MainWindow::reload_library() {
+    if (session_.active()) return;
+    auto paths = [this] {
+        QSet<QString> set;
+        for (const auto& g : games_) set.insert(QString::fromStdString(g.path));
+        return set;
+    };
+    const QSet<QString> before = paths();
+    refresh_library();
+    const QSet<QString> after = paths();
+    const int added = int((after - before).size()), removed = int((before - after).size());
+    QStringList parts;
+    if (added > 0) parts << QString(T("nuevos: %1")).arg(added);
+    if (removed > 0) parts << QString(T("ya no están: %1")).arg(removed);
+    library_page_->show_note(parts.isEmpty() ? QString(T("Recargada, sin cambios")) : T("Recargada") + QString(" · ") + parts.join(" · "));
+    library_page_->focus_list();
 }
 
 void MainWindow::set_cover(const QString& game) {
@@ -661,7 +714,7 @@ bool MainWindow::launch(const QString& path) {
         render_->make_current();
     }
     current_game_ = native;
-    auto core_options = effective_options(core_name);
+    auto core_options = effective_options(core_name, native);
     ds_res_at_launch_ = core_options.count("melonds_resolucion") ? std::atoi(core_options["melonds_resolucion"].c_str()) : 1;
     add_launch_extras(core_name, core_options);
     if (!opts_.graphics_api.isEmpty()) core_options[kApiKey] = opts_.graphics_api.toStdString(); // pruebas
@@ -692,8 +745,16 @@ bool MainWindow::launch(const QString& path) {
     apply_split();
     update_actions();
     sync_view_menu();
-    render_container_->setFocus();
-    render_->requestActivate();
+    // El foco se pide otra vez enseguida: la primera vez la superficie del juego aún no está en pantalla
+    // y Windows lo ignora (las teclas no llegaban hasta hacer clic en el juego).
+    auto focus_game = [this] {
+        if (!session_.active() || menu_open_ || QApplication::activeModalWidget() || QApplication::activePopupWidget() ||
+            QGuiApplication::applicationState() != Qt::ApplicationActive) return;
+        render_container_->setFocus();
+        render_->requestActivate();
+    };
+    focus_game();
+    for (int ms : {50, 300}) QTimer::singleShot(ms, this, focus_game);
     test_frame_ = 0;
     rewind_.clear();
     rewind_snapshots_ = 0;
@@ -790,7 +851,7 @@ void MainWindow::tick() {
             rewind_empty_shown_ = true;
         }
     }
-    bool rewinding = want_rewind && act_rewind_->isChecked() && !rewind_unavailable_;
+    bool rewinding = want_rewind && act_rewind_->isChecked() && !rewind_unavailable_ && !in_room();
     if (test_rewind_left_ > 0) --test_rewind_left_;
     if (rewinding != was_rewinding_) {
         was_rewinding_ = rewinding;
@@ -812,7 +873,7 @@ void MainWindow::tick() {
     } else {
         session_.run_frame();
         if (!want_rewind) rewind_empty_shown_ = false;
-        if (act_rewind_->isChecked() && !rewind_unavailable_ && ++frames_since_snapshot_ >= rewind_interval_) {
+        if (act_rewind_->isChecked() && !rewind_unavailable_ && !in_room() && ++frames_since_snapshot_ >= rewind_interval_) {
             frames_since_snapshot_ = 0;
             take_rewind_snapshot();
         }
@@ -829,6 +890,12 @@ void MainWindow::tick() {
     if (test_index_ == 0) {
         if (test_frame_ == opts_.save_at) save_state();
         if (test_frame_ == opts_.load_at) load_state();
+        if (!opts_.test_room.isEmpty() && test_frame_ == 100) { open_rooms(RoomsDialog::Join); rooms_->test_start(opts_.test_room); }
+        if (rooms_ && !opts_.test_room.isEmpty() && test_frame_ == opts_.frames - 60 && !opts_.screenshot.isEmpty()) {
+            rooms_->grab().save(opts_.screenshot + ".sala.png");
+            for (QMenu* m : menuBar()->findChildren<QMenu*>())
+                if (m->actions().contains(act_room_create_)) m->grab().save(opts_.screenshot + ".menu.png");
+        }
     }
     if (opts_.frames > 0 && test_frame_ == opts_.frames / 2) {
         for (const QString& kv : opts_.test_options) {
@@ -879,6 +946,7 @@ void MainWindow::tick() {
         setWindowTitle(player_prefix() + QString(T("%1 (%2) - %3 fps - larpDs+"))
                            .arg(playing_title_, QString::fromStdString(session_.console()))
                            .arg(fps, 0, 'f', 1));
+        if (opts_.test_fast >= 0) std::printf("Prueba avance: %.1f fps\n", fps);
         fps_timer_ns_ = now;
         fps_count_ = 0;
     }
@@ -914,12 +982,13 @@ void MainWindow::take_rewind_snapshot() {
 
 void MainWindow::schedule_next_frame() {
     qint64 now = clock_.nsecsElapsed();
-    if (fast_forward_ || fast_hold_ || fast_pad_) {
+    const bool fast = (fast_forward_ || fast_hold_ || fast_pad_) && !in_room(); // en una sala cortaría la conexión
+    if (fast && fast_speed_ <= 0) {
         next_frame_ns_ = now;
         frame_timer_.start(0);
         return;
     }
-    next_frame_ns_ += qint64(1e9 / session_.fps());
+    next_frame_ns_ += qint64(1e9 / (session_.fps() * (fast ? fast_speed_ : 1.0)));
     if (now - next_frame_ns_ > 250000000LL) next_frame_ns_ = now; // íbamos muy atrasados: no recuperar
     qint64 wait_ms = std::max<qint64>(0, (next_frame_ns_ - now) / 1000000);
     frame_timer_.start(int(wait_ms));
@@ -1024,6 +1093,7 @@ void MainWindow::save_state() {
 
 void MainWindow::load_state() {
     if (!session_.active()) return;
+    if (in_room()) return show_message(T("Dentro de una sala no se pueden cargar estados: sal de ella primero"), 3500);
     render_->make_current();
     std::string msg;
     session_.load_state(slot_, msg);
@@ -1118,7 +1188,7 @@ void MainWindow::apply_split() {
             bottom_->hide();
         }
         if (keys) { // volver a la disposición elegida por el usuario
-            auto saved = effective_options(session_.core_name());
+            auto saved = effective_options(session_.core_name(), current_game_);
             for (const char* k : {keys->key, keys->swap_key}) {
                 auto it = saved.find(k);
                 const auto& info = session_.env().option_info;
@@ -1189,11 +1259,26 @@ void MainWindow::set_filter(int filter) {
 void MainWindow::open_core_options() {
     if (!session_.active()) return;
     const CoreEnvState& env = session_.env();
+    EmuSession::OptionList options{env.option_order, env.option_info, env.options};
+    if (!edit_options(QString(T("Opciones de %1 (%2)"))
+                          .arg(QString::fromStdString(session_.core_name()), QString::fromStdString(session_.console())),
+                      T("Algunas opciones solo se aplican al volver a abrir el juego."), options))
+        return;
+    for (const std::string& key : options.order) {
+        const std::string& value = options.values[key];
+        if (value != session_.option(key)) {
+            session_.set_option(key, value);
+            store_option(key, value);
+        }
+    }
+    sync_view_menu();
+}
+
+bool MainWindow::edit_options(const QString& title, const QString& note_text, EmuSession::OptionList& options, bool* reset) {
     QDialog dialog(this);
-    dialog.setWindowTitle(QString(T("Opciones de %1 (%2)"))
-                              .arg(QString::fromStdString(session_.core_name()), QString::fromStdString(session_.console())));
+    dialog.setWindowTitle(title);
     auto* outer = new QVBoxLayout(&dialog);
-    auto* note = new QLabel(T("Algunas opciones solo se aplican al volver a abrir el juego."), &dialog);
+    auto* note = new QLabel(note_text, &dialog);
     note->setWordWrap(true);
     outer->addWidget(note);
     auto* scroll = new QScrollArea(&dialog);
@@ -1201,12 +1286,12 @@ void MainWindow::open_core_options() {
     auto* inner = new QWidget(scroll);
     auto* form = new QFormLayout(inner);
     std::map<std::string, QComboBox*> boxes;
-    for (const std::string& key : env.option_order) {
-        const CoreOption& info = env.option_info.at(key);
+    for (const std::string& key : options.order) {
+        const CoreOption& info = options.info.at(key);
         if (info.values.size() < 2) continue;
         auto* box = new QComboBox(inner);
         for (const auto& v : info.values) box->addItem(QString::fromStdString(v));
-        box->setCurrentText(QString::fromStdString(session_.option(key)));
+        box->setCurrentText(QString::fromStdString(options.values[key]));
         box->setToolTip(QString::fromStdString(key));
         form->addRow(QString::fromStdString(info.description), box);
         boxes[key] = box;
@@ -1219,17 +1304,15 @@ void MainWindow::open_core_options() {
     buttons->button(QDialogButtonBox::Cancel)->setText(T("Cancelar"));
     connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    if (reset) {
+        auto* general = buttons->addButton(T("Usar los ajustes generales"), QDialogButtonBox::ResetRole);
+        connect(general, &QPushButton::clicked, &dialog, [&dialog, reset] { *reset = true; dialog.accept(); });
+    }
     outer->addWidget(buttons);
     dialog.resize(640, 560);
-    if (dialog.exec() != QDialog::Accepted) return;
-    for (const auto& [key, box] : boxes) {
-        std::string value = box->currentText().toStdString();
-        if (value != session_.option(key)) {
-            session_.set_option(key, value);
-            store_option(key, value);
-        }
-    }
-    sync_view_menu();
+    if (dialog.exec() != QDialog::Accepted) return false;
+    for (const auto& [key, box] : boxes) options.values[key] = box->currentText().toStdString();
+    return true;
 }
 
 void MainWindow::show_controls_help() {
@@ -1247,7 +1330,7 @@ void MainWindow::show_controls_help() {
         "<th align='left'>Mando</th></tr>") + buttons + T("</table>Ratón: clic izquierdo = pantalla táctil · clic derecho y arrastrar = inclinar la consola (giroscopio)<br>Mando: stick derecho = cursor táctil, pulsarlo (R3) = tocar · sensores del mando = giroscopio<br><br>"
         "<b>Atajos del mando</b><br>") + hotkeys + T("<br>"
         "<b>Atajos del teclado</b><br>"
-        "F5 / F9: guardar / cargar estado · F6 / F7: ranura anterior / siguiente<br>"
+        "Ctrl+R: recargar los juegos de la biblioteca · F5 / F9: guardar / cargar estado · F6 / F7: ranura anterior / siguiente<br>"
         "Ctrl+T: trucos · Ctrl+P: pausa · F1: reiniciar · Tab (mantener): avance rápido · R (mantener): rebobinar · M (mantener): soplar al micrófono · F10: modo sofá<br>F12: captura de pantalla · Mayús+F12: grabar vídeo (carpeta «capturas»)<br>"
         "F11: pantalla completa · Ctrl+1…4: tamaño · Ctrl+I: intercambiar pantallas · Ctrl+D: pantalla inferior en otra ventana · F8: siguiente filtro<br>"
         "Esc: salir de pantalla completa o volver a la biblioteca"));
@@ -1271,6 +1354,7 @@ void MainWindow::update_actions() {
     bool active = session_.active();
     for (QAction* a : {act_close_, act_pause_, act_reset_, act_save_, act_load_, act_core_options_, act_fast_, act_cheats_})
         a->setEnabled(active);
+    act_reload_->setEnabled(!active);
     save_menu_->setEnabled(active);
     load_menu_->setEnabled(active);
     for (QAction* a : scale_actions_) a->setEnabled(active);
@@ -1403,6 +1487,7 @@ void MainWindow::apply_config() {
     session_.save_dir = dir(config_.saves_dir, "saves");
     session_.states_dir = dir(config_.states_dir, "states");
     session_.input.set_pad_map(config_.pad);
+    session_.input.set_dead_zones(config_.dead_left, config_.dead_right);
     session_.input.release_all();
     session_.audio.set_volume(config_.volume, config_.muted);
 }

@@ -1,5 +1,5 @@
 // Idiomas de larpDs+. El texto del código está en español; cada idioma es un archivo
-// idiomas/<código>.txt junto a MaxDs.exe, con una línea por texto:
+// idiomas/<código>.txt junto a larpDs.exe, con una línea por texto:
 //     texto en español<TAB>traducción
 // (\n, \t y \\ escritos así). Lo que no está traducido se queda en español.
 // scripts/extraer_textos.py busca los textos marcados y pone al día los archivos.

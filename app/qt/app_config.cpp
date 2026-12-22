@@ -3,6 +3,7 @@
 
 #include <QKeySequence>
 #include <QStringList>
+#include <algorithm>
 
 const ControlInfo kControlInfo[CtlCount] = {
     {"arriba", N("Cruceta ↑")},   {"abajo", N("Cruceta ↓")}, {"izquierda", N("Cruceta ←")}, {"derecha", N("Cruceta →")},
@@ -11,6 +12,8 @@ const ControlInfo kControlInfo[CtlCount] = {
     {"start", "Start"},        {"select", "Select"},
     {"stick_arriba", N("Stick ↑ (3DS)")}, {"stick_abajo", N("Stick ↓ (3DS)")},
     {"stick_izquierda", N("Stick ← (3DS)")}, {"stick_derecha", N("Stick → (3DS)")},
+    {"c_arriba", N("C-Stick ↑")}, {"c_abajo", N("C-Stick ↓")}, {"c_izquierda", N("C-Stick ←")}, {"c_derecha", N("C-Stick →")},
+    {"tocar", N("Tocar la pantalla táctil")},
 };
 
 const ControlInfo kHotkeyInfo[HkCount] = {
@@ -34,7 +37,9 @@ std::array<int, CtlCount> AppConfig::default_keys() {
             Qt::Key_X,  Qt::Key_Z,    Qt::Key_S,    Qt::Key_A,
             Qt::Key_Q,  Qt::Key_W,    Qt::Key_1,    Qt::Key_2,
             Qt::Key_Return, Qt::Key_Backspace,
-            Qt::Key_I,  Qt::Key_K,    Qt::Key_J,    Qt::Key_L};
+            Qt::Key_I,  Qt::Key_K,    Qt::Key_J,    Qt::Key_L,
+            Qt::Key_T,  Qt::Key_G,    Qt::Key_F,    Qt::Key_H,
+            0};
 }
 
 std::array<std::array<int, 2>, HkCount> AppConfig::default_hotkeys() {
@@ -51,6 +56,48 @@ std::array<std::array<int, 2>, HkCount> AppConfig::default_hotkeys() {
     }};
 }
 
+namespace {
+
+// Lo que no esté guardado toma su valor de fábrica, salvo que ya lo use otro botón del usuario.
+template <typename Map>
+void load_map(QSettings& s, const QString& prefix, Map& map, int none) {
+    bool saved[CtlCount];
+    for (int i = 0; i < CtlCount; ++i) {
+        const QString key = prefix + kControlInfo[i].key;
+        saved[i] = s.contains(key);
+        if (saved[i]) map[i] = s.value(key).toInt();
+    }
+    for (int i = 0; i < CtlCount; ++i)
+        for (int j = 0; j < CtlCount && !saved[i]; ++j)
+            if (saved[j] && map[j] == map[i]) map[i] = none;
+}
+
+template <typename Map>
+void save_map(QSettings& s, const QString& prefix, const Map& map) {
+    for (int i = 0; i < CtlCount; ++i) s.setValue(prefix + kControlInfo[i].key, map[i]);
+}
+
+} // namespace
+
+void AppConfig::store_profile() {
+    if (profile < 0 || profile >= int(profiles.size())) return;
+    ControlProfile& p = profiles[size_t(profile)];
+    p.keys = keys;
+    p.pad = pad;
+    p.dead_left = dead_left;
+    p.dead_right = dead_right;
+}
+
+void AppConfig::use_profile(int index) {
+    if (index < 0 || index >= int(profiles.size())) return;
+    profile = index;
+    const ControlProfile& p = profiles[size_t(index)];
+    keys = p.keys;
+    pad = p.pad;
+    dead_left = p.dead_left;
+    dead_right = p.dead_right;
+}
+
 AppConfig AppConfig::defaults() {
     AppConfig c;
     c.keys = default_keys();
@@ -61,12 +108,27 @@ AppConfig AppConfig::defaults() {
 
 void AppConfig::load(QSettings& s) {
     *this = defaults();
-    s.beginGroup("teclado");
-    for (int i = 0; i < CtlCount; ++i) keys[i] = s.value(kControlInfo[i].key, keys[i]).toInt();
-    s.endGroup();
-    s.beginGroup("mando");
-    for (int i = 0; i < CtlCount; ++i) pad[i] = s.value(kControlInfo[i].key, pad[i]).toInt();
-    s.endGroup();
+    load_map(s, "teclado/", keys, 0);
+    load_map(s, "mando/", pad, PadCode::kNone);
+    dead_left = std::clamp(s.value("mando/zona_stick", 0).toInt(), 0, 50);
+    dead_right = std::clamp(s.value("mando/zona_c", 0).toInt(), 0, 50);
+    const int count = s.beginReadArray("perfiles_controles");
+    for (int n = 0; n < count; ++n) {
+        s.setArrayIndex(n);
+        ControlProfile p;
+        p.name = s.value("nombre").toString();
+        p.keys = default_keys();
+        p.pad = default_pad_map();
+        load_map(s, "teclado/", p.keys, 0);
+        load_map(s, "mando/", p.pad, PadCode::kNone);
+        p.dead_left = std::clamp(s.value("mando/zona_stick", 0).toInt(), 0, 50);
+        p.dead_right = std::clamp(s.value("mando/zona_c", 0).toInt(), 0, 50);
+        profiles.push_back(p);
+    }
+    s.endArray();
+    if (profiles.empty()) profiles.push_back({T("Predeterminado")});
+    profile = std::clamp(s.value("perfil_controles", 0).toInt(), 0, int(profiles.size()) - 1);
+    store_profile();
     s.beginGroup("atajos_mando");
     for (int i = 0; i < HkCount; ++i) {
         if (!s.contains(kHotkeyInfo[i].key)) continue;
@@ -92,12 +154,23 @@ void AppConfig::load(QSettings& s) {
 }
 
 void AppConfig::save(QSettings& s) const {
-    s.beginGroup("teclado");
-    for (int i = 0; i < CtlCount; ++i) s.setValue(kControlInfo[i].key, keys[i]);
-    s.endGroup();
-    s.beginGroup("mando");
-    for (int i = 0; i < CtlCount; ++i) s.setValue(kControlInfo[i].key, pad[i]);
-    s.endGroup();
+    save_map(s, "teclado/", keys);
+    save_map(s, "mando/", pad);
+    s.setValue("mando/zona_stick", dead_left);
+    s.setValue("mando/zona_c", dead_right);
+    s.remove("perfiles_controles");
+    s.beginWriteArray("perfiles_controles", int(profiles.size()));
+    for (int n = 0; n < int(profiles.size()); ++n) {
+        s.setArrayIndex(n);
+        const ControlProfile& p = profiles[size_t(n)];
+        s.setValue("nombre", p.name);
+        save_map(s, "teclado/", p.keys);
+        save_map(s, "mando/", p.pad);
+        s.setValue("mando/zona_stick", p.dead_left);
+        s.setValue("mando/zona_c", p.dead_right);
+    }
+    s.endArray();
+    s.setValue("perfil_controles", profile);
     s.beginGroup("atajos_mando");
     for (int i = 0; i < HkCount; ++i) {
         QStringList parts;

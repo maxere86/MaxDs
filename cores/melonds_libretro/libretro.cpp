@@ -10,6 +10,7 @@
 #include "libretro.h"
 #include "melonds_state.h"
 #include "local_mp.h"
+#include "internet.h"
 
 #include "Args.h"
 #include "GPU.h"
@@ -37,6 +38,7 @@
 #include <fstream>
 #include <iterator>
 #include <optional>
+#include <random>
 #include <vector>
 
 using namespace melonDS;
@@ -259,6 +261,58 @@ std::optional<DSiArgs> make_dsi_args(NDSArgs& base, const fs::path& sys, std::st
     return DSiArgs{std::move(base), std::move(bios9i), std::move(bios7i), std::move(nand), std::nullopt, false, false};
 }
 
+// ---- Internet (Nintendo WFC con servidores de fans)
+// Los servidores reconocen a cada consola por su MAC y por un identificador que el juego guarda en
+// los ajustes de la Wi-Fi: si cambiaran, los códigos de amigo dejarían de valer. Van en un archivo
+// aparte (internet*.bin); la MAC se inventa la primera vez, para que no haya dos consolas iguales.
+constexpr size_t kWifiSettingsBytes = 3 * sizeof(Firmware::WifiAccessPoint);
+
+void setup_internet(Firmware& firmware, bool own_firmware, int console_type, int player, const std::string& dns) {
+    int ip[4] = {};
+    if (std::sscanf(dns.c_str(), "%d.%d.%d.%d", &ip[0], &ip[1], &ip[2], &ip[3]) != 4) {
+        log(RETRO_LOG_WARN, "[melonDS] Internet: DNS no válido (%s)\n", dns.c_str());
+        return;
+    }
+    if (!Internet::start()) {
+        log(RETRO_LOG_ERROR, "[melonDS] Internet: no se pudo iniciar la red%s\n", "");
+        show_message("No se pudo iniciar la conexión a internet de la DS.");
+        return;
+    }
+    std::string name = own_firmware ? "internet_firmware_propio" : "internet";
+    if (player > 1) name += "_jugador" + std::to_string(player);
+    g_melon.wifi_path = (fs::u8path(g_melon.system_dir) / (name + ".bin")).u8string();
+    g_melon.wifi_own_firmware = own_firmware;
+
+    MacAddress mac = firmware.GetHeader().MacAddr;
+    std::vector<uint8_t> saved = read_file(fs::u8path(g_melon.wifi_path));
+    const bool known = saved.size() == mac.size() + kWifiSettingsBytes;
+    if (known) {
+        std::memcpy(mac.data(), saved.data(), mac.size());
+        std::memcpy(firmware.GetAccessPoints().data(), saved.data() + mac.size(), kWifiSettingsBytes);
+    } else {
+        std::random_device random;
+        for (size_t i = 3; i < mac.size(); ++i) mac[i] = u8(random()); // los 3 primeros: el fabricante
+    }
+    if (!own_firmware) {
+        firmware.GetHeader().MacAddr = mac;
+        firmware.GetHeader().UpdateChecksum();
+    }
+
+    // Conexión 1: la Wi-Fi que simula melonDS, con el DNS del servidor elegido.
+    auto& ap = firmware.GetAccessPoints()[0];
+    u8 wfc_id[sizeof(ap.NintendoWFCID)];
+    u8 wfc_extra[sizeof(ap.Unknown3)];
+    std::memcpy(wfc_id, ap.NintendoWFCID, sizeof wfc_id);
+    std::memcpy(wfc_extra, ap.Unknown3, sizeof wfc_extra);
+    ap = Firmware::WifiAccessPoint(console_type);
+    std::memcpy(ap.NintendoWFCID, wfc_id, sizeof wfc_id);
+    std::memcpy(ap.Unknown3, wfc_extra, sizeof wfc_extra);
+    for (int i = 0; i < 4; ++i) ap.PrimaryDns[i] = ap.SecondaryDns[i] = u8(ip[i]);
+    firmware.UpdateChecksums();
+    if (!known) melon_save_wifi(firmware);
+    log(RETRO_LOG_INFO, "[melonDS] Internet activado (servidor %s)\n", dns.c_str());
+}
+
 void set_clock_to_now(NDS& nds) {
     std::time_t t = std::time(nullptr);
     std::tm local{};
@@ -452,6 +506,15 @@ const unsigned kKeyOrder[12] = {
 
 // ================================================================== API libretro
 
+void melon_save_wifi(const Firmware& firmware) {
+    if (g_melon.wifi_path.empty()) return;
+    const auto& mac = firmware.GetHeader().MacAddr;
+    std::ofstream f(fs::u8path(g_melon.wifi_path), std::ios::binary | std::ios::trunc);
+    f.write(reinterpret_cast<const char*>(mac.data()), std::streamsize(mac.size()));
+    f.write(reinterpret_cast<const char*>(firmware.GetAccessPoints().data()), std::streamsize(kWifiSettingsBytes));
+    if (!f) log(RETRO_LOG_ERROR, "[melonDS] No se pudo guardar %s\n", g_melon.wifi_path.c_str());
+}
+
 RETRO_API void retro_set_environment(retro_environment_t cb) {
     env_cb = cb;
     static const retro_variable vars[] = {
@@ -618,6 +681,11 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
         header.UpdateChecksum();
         args.Firmware.UpdateChecksums();
     }
+    g_melon.wifi_path.clear();
+    const std::string dns = get_variable("maxds_dns");
+    const bool generated = args.Firmware.GetHeader().Identifier == GENERATED_FIRMWARE_IDENTIFIER;
+    const bool want_dsi = std::string(get_variable("melonds_consola")).rfind("DSi", 0) == 0;
+    if (!dns.empty() && !want_dsi) setup_internet(args.Firmware, !generated, 0, player, dns);
     args.JIT = std::nullopt; // compilado sin JIT (Visual Studio)
     args.OutputSampleRate = kSampleRate;
     args.Interpolation = AudioInterpolation::Cubic;
@@ -661,6 +729,10 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
             show_message("Modo DSi no disponible (" + problem + "). Se usa DS.");
         }
     }
+    if (!dns.empty() && want_dsi) {
+        if (dsi_args) setup_internet(dsi_args->Firmware, true, 1, player, dns);
+        else setup_internet(args.Firmware, !generated, 0, player, dns);
+    }
     if (dsi_args) g_melon.nds = std::make_unique<DSi>(std::move(*dsi_args), &g_melon);
     else g_melon.nds = std::make_unique<NDS>(std::move(args), &g_melon);
     g_melon.nds->SetNDSCart(std::move(cart));
@@ -679,6 +751,8 @@ RETRO_API void retro_unload_game(void) {
     gl_renderer = nullptr;
     gl_mode = gl_ready = false;
     LocalMP::shutdown();
+    Internet::stop();
+    g_melon.wifi_path.clear();
     g_melon.nds.reset();
     close_microphone();
 }

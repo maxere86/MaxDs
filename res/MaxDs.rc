@@ -18,7 +18,7 @@ BEGIN
             VALUE "ProductName", "larpDs+"
             VALUE "FileVersion", MAXDS_VERSION
             VALUE "ProductVersion", MAXDS_VERSION
-            VALUE "OriginalFilename", "MaxDs.exe"
+            VALUE "OriginalFilename", "larpDs.exe"
             VALUE "LegalCopyright", "GPLv3"
         END
     END

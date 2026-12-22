@@ -94,10 +94,25 @@ bool write_cheat_file(const QString& path, const QList<CheatEntry>& cheats) {
 
 CheatsDialog::CheatsDialog(const QList<CheatEntry>& cheats, const QString& console, const QString& game,
                            QWidget* parent)
-    : QDialog(parent), cheats_(cheats) {
+    : QDialog(parent), editor_(new CheatsEditor(cheats, console, true)) {
     setWindowTitle(T("Trucos - ") + game);
     resize(760, 460);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    buttons->button(QDialogButtonBox::Ok)->setText(T("Guardar"));
+    connect(buttons, &QDialogButtonBox::accepted, this, &CheatsDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    auto* layout = new QVBoxLayout(this);
+    editor_->layout()->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(editor_, 1);
+    layout->addWidget(buttons);
+}
 
+void CheatsDialog::accept() {
+    if (editor_->validate()) QDialog::accept();
+}
+
+CheatsEditor::CheatsEditor(const QList<CheatEntry>& cheats, const QString& console, bool start_new, QWidget* parent)
+    : QWidget(parent), cheats_(cheats) {
     list_ = new QListWidget;
     list_->setMinimumWidth(240);
     auto* add = new QPushButton(T("Nuevo"));
@@ -145,19 +160,15 @@ CheatsDialog::CheatsDialog(const QList<CheatEntry>& cheats, const QString& conso
                             "o estropear la partida: guarda un estado antes de probarlos."));
     note->setWordWrap(true);
     note->setStyleSheet("color: palette(placeholder-text);");
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    buttons->button(QDialogButtonBox::Ok)->setText(T("Guardar"));
+    for (QPushButton* b : {add, remove_, import}) b->setAutoDefault(false); // Intro no debe pulsarlos
 
     auto* layout = new QVBoxLayout(this);
     layout->addWidget(split, 1);
     layout->addWidget(note);
-    layout->addWidget(buttons);
 
-    connect(buttons, &QDialogButtonBox::accepted, this, &CheatsDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    connect(add, &QPushButton::clicked, this, &CheatsDialog::add_cheat);
-    connect(remove_, &QPushButton::clicked, this, &CheatsDialog::remove_cheat);
-    connect(import, &QPushButton::clicked, this, &CheatsDialog::import_file);
+    connect(add, &QPushButton::clicked, this, &CheatsEditor::add_cheat);
+    connect(remove_, &QPushButton::clicked, this, &CheatsEditor::remove_cheat);
+    connect(import, &QPushButton::clicked, this, &CheatsEditor::import_file);
     connect(list_, &QListWidget::currentRowChanged, this, [this](int row) {
         if (loading_) return;
         store_current();
@@ -179,10 +190,10 @@ CheatsDialog::CheatsDialog(const QList<CheatEntry>& cheats, const QString& conso
     });
 
     rebuild_list(cheats_.isEmpty() ? -1 : 0);
-    if (cheats_.isEmpty()) add_cheat();
+    if (cheats_.isEmpty() && start_new) add_cheat();
 }
 
-void CheatsDialog::rebuild_list(int select) {
+void CheatsEditor::rebuild_list(int select) {
     loading_ = true;
     list_->clear();
     for (const CheatEntry& c : cheats_) {
@@ -196,7 +207,7 @@ void CheatsDialog::rebuild_list(int select) {
     show_current();
 }
 
-void CheatsDialog::show_current() {
+void CheatsEditor::show_current() {
     bool has = current_ >= 0 && current_ < cheats_.size();
     name_->setEnabled(has);
     code_->setEnabled(has);
@@ -208,13 +219,13 @@ void CheatsDialog::show_current() {
     status_->clear();
 }
 
-void CheatsDialog::store_current() {
+void CheatsEditor::store_current() {
     if (current_ < 0 || current_ >= cheats_.size()) return;
     cheats_[current_].name = name_->text().trimmed();
     cheats_[current_].code = code_->toPlainText().trimmed();
 }
 
-void CheatsDialog::add_cheat() {
+void CheatsEditor::add_cheat() {
     store_current();
     cheats_.append({QString(T("Truco %1")).arg(cheats_.size() + 1), true, {}});
     rebuild_list(int(cheats_.size()) - 1);
@@ -222,13 +233,13 @@ void CheatsDialog::add_cheat() {
     name_->selectAll();
 }
 
-void CheatsDialog::remove_cheat() {
+void CheatsEditor::remove_cheat() {
     if (current_ < 0 || current_ >= cheats_.size()) return;
     cheats_.removeAt(current_);
     rebuild_list(std::min(current_, int(cheats_.size()) - 1));
 }
 
-void CheatsDialog::import_file() {
+void CheatsEditor::import_file() {
     QString path = QFileDialog::getOpenFileName(this, T("Importar trucos"), {},
                                                 T("Trucos (*.mch *.txt);;Todos los archivos (*)"));
     if (path.isEmpty()) return;
@@ -247,7 +258,7 @@ void CheatsDialog::import_file() {
     status_->setText(QString(T("Se importaron %1 trucos. Marca los que quieras usar.")).arg(imported.size()));
 }
 
-void CheatsDialog::accept() {
+bool CheatsEditor::validate() {
     store_current();
     for (int i = 0; i < cheats_.size(); ++i) {
         CheatEntry& c = cheats_[i];
@@ -261,10 +272,11 @@ void CheatsDialog::accept() {
             status_->setStyleSheet("color: #ff8080;");
             status_->setText(T("Este truco tiene un error: ") + error);
             code_->setFocus();
-            return;
+            return false;
         }
         c.code = out;
         if (c.name.isEmpty()) c.name = QString(T("Truco %1")).arg(i + 1);
     }
-    QDialog::accept();
+    rebuild_list(cheats_.isEmpty() ? -1 : 0);
+    return true;
 }

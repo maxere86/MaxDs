@@ -18,24 +18,24 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $Build = (Resolve-Path $Build).Path
-if (-not (Test-Path "$Build\MaxDs.exe")) { throw "No está MaxDs.exe en $Build" }
+if (-not (Test-Path "$Build\larpDs.exe")) { throw "No está larpDs.exe en $Build" }
 
 # No se puede actualizar mientras el emulador de destino está abierto.
-$exes = (Join-Path $Destino 'MaxDs.exe'), (Join-Path $Destino 'emulador.exe')   # emulador.exe: nombre antiguo
-$abierto = Get-Process MaxDs, emulador -ErrorAction SilentlyContinue | Where-Object { $exes -contains $_.Path }
+$exes = 'larpDs.exe', 'MaxDs.exe', 'emulador.exe' | ForEach-Object { Join-Path $Destino $_ }   # los dos últimos: nombres antiguos
+$abierto = Get-Process larpDs, MaxDs, emulador -ErrorAction SilentlyContinue | Where-Object { $exes -contains $_.Path }
 if ($abierto) { throw "Cierra el emulador de $Destino antes de actualizarlo." }
 
 New-Item -ItemType Directory -Force $Destino | Out-Null
 $nuevo = -not ((Test-Path (Join-Path $Destino 'MaxDs.ini')) -or (Test-Path (Join-Path $Destino 'emulador.ini')))
-# El programa antes se llamaba emulador.exe: se quita (los ajustes los pasa MaxDs.exe solo a MaxDs.ini).
-foreach ($viejo in 'emulador.exe', 'emulador.pdb') {
+# El programa antes se llamaba emulador.exe y luego MaxDs.exe: se quitan (los ajustes siguen en MaxDs.ini).
+foreach ($viejo in 'emulador.exe', 'emulador.pdb', 'MaxDs.exe', 'MaxDs.pdb') {
     $p = Join-Path $Destino $viejo
     if (Test-Path $p) { Remove-Item $p -Force }
 }
 
 # ---- Programa
 $programa = @(
-    'MaxDs.exe', 'MaxDs.pdb', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'Qt6Network.dll', 'icuuc.dll',
+    'larpDs.exe', 'larpDs.pdb', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'Qt6Network.dll', 'icuuc.dll',
     'platforms', 'styles', 'imageformats', 'translations', 'tls', 'idiomas'
 )
 if ($Publico) { $programa = $programa | Where-Object { $_ -notlike '*.pdb' } }
@@ -44,6 +44,9 @@ foreach ($p in $programa) {
     if (-not (Test-Path $src)) { Write-Warning "Falta $p"; continue }
     Copy-Item $src -Destination $Destino -Recurse -Force
 }
+# El actualizador de las versiones 1.x busca y abre MaxDs.exe: sin esta copia no podrían actualizarse.
+# Si está larpDs.exe al lado, MaxDs.exe solo lo abre.
+if ($Publico) { Copy-Item "$Build\larpDs.exe" (Join-Path $Destino 'MaxDs.exe') -Force }
 $cores = Join-Path $Destino 'cores'
 New-Item -ItemType Directory -Force $cores | Out-Null
 foreach ($c in 'azahar_libretro.dll', 'melonds_libretro.dll', 'melonds_libretro.pdb') {
@@ -72,12 +75,12 @@ if ($FuentesMelonDS -and (Test-Path "$FuentesMelonDS\LICENSE")) {
     Copy-Item "$FuentesMelonDS\LICENSE" (Join-Path $Destino 'LICENCIA-GPLv3.txt') -Force
 }
 $fecha = Get-Date -Format 'yyyy-MM-dd HH:mm'
-$version = (Get-Item "$Build\MaxDs.exe").VersionInfo.ProductVersion
+$version = (Get-Item "$Build\larpDs.exe").VersionInfo.ProductVersion
 @"
 larpDs+ $version  -  emulador de DS y 3DS  (compilado el $fecha)
 ======
 
-Abrir: doble clic en MaxDs.exe.
+Abrir: doble clic en larpDs.exe (MaxDs.exe, si está, es el nombre antiguo y abre lo mismo).
 La carpeta es portátil: puedes moverla a donde quieras.
 
 Carpetas
@@ -107,7 +110,10 @@ Ranura GBA (DS), actualizaciones y DLC .cia (3DS), amiibo (3DS): en el menú Sis
 Idioma: Config -> Idioma / Language (español o inglés).
 Juegos comprimidos (.zip, .7z, .rar): se descomprimen solos en la carpeta cache al abrirlos.
 Resolución aumentada en DS: Ver -> Resolución interna (se aplica al volver a abrir el juego).
-Inalámbrico local de DS: Sistema -> Abrir otro jugador. Cada jugador tiene su partida "(jugador N).sav".
+Inalámbrico local de DS: Multijugador -> Abrir otro jugador. Cada jugador tiene su partida "(jugador N).sav".
+Internet de DS: Multijugador -> Internet de DS (servidores de fans, ajenos a larpDs+). Apagado de fábrica.
+Salas de 3DS: con el juego abierto, Multijugador -> Crear sala o Conexión directa. Para jugar por internet, quien
+crea la sala abre el puerto UDP 24872 en su router, o todos usan una VPN como Tailscale o ZeroTier.
 Portadas: se descargan solas de GameTDB (se puede desactivar en Config).
 3D estereoscópico y texturas HD (3DS): en el menú Ver.
 Ajustes propios de un juego: Sistema -> Ajustes propios para este juego.

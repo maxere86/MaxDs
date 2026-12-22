@@ -9,7 +9,7 @@
 
 #include "libretro.h"
 
-namespace melonDS { class NDS; }
+namespace melonDS { class NDS; class Firmware; }
 
 struct MelonState {
     std::unique_ptr<melonDS::NDS> nds;
@@ -36,6 +36,11 @@ struct MelonState {
     retro_microphone_interface mic_iface{};
     retro_microphone_t* mic = nullptr;
 
+    // Internet: aquí se guarda la identidad de la consola (MAC y ajustes de la Wi-Fi, con el
+    // identificador que da Nintendo WFC). Vacío = sin internet.
+    std::string wifi_path;
+    bool wifi_own_firmware = false;
+
     bool stopped = false;     // melonDS pidió detenerse (p. ej. la consola se "apagó")
 
     retro_log_printf_t log = nullptr;
@@ -45,4 +50,6 @@ extern MelonState g_melon;
 
 // Escribe la partida guardada si hay cambios pendientes (force = sin esperar).
 void melon_flush_save(bool force);
+// Guarda la identidad de la consola para internet (el juego la cambia al conectarse).
+void melon_save_wifi(const melonDS::Firmware& firmware);
 uint64_t melon_now_ms();

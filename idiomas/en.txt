@@ -1,6 +1,7 @@
 # nombre: English
 # Una línea por texto: español<TAB>traducción. Vacío = se queda en español.
 # Se pone al día con: py scripts/extraer_textos.py
+este núcleo no puede instalar archivos .cia	this core cannot install .cia files
 este núcleo necesita un juego	this core needs a game
 no se pudo leer el archivo	the file could not be read
 el núcleo no pudo cargar el juego (¿archivo dañado o cifrado?)	the core could not load the game (damaged or encrypted file?)
@@ -21,6 +22,11 @@ Stick ↑ (3DS)	Stick ↑ (3DS)
 Stick ↓ (3DS)	Stick ↓ (3DS)
 Stick ← (3DS)	Stick ← (3DS)
 Stick → (3DS)	Stick → (3DS)
+C-Stick ↑	C-Stick ↑
+C-Stick ↓	C-Stick ↓
+C-Stick ←	C-Stick ←
+C-Stick →	C-Stick →
+Tocar la pantalla táctil	Touch the touchscreen
 Guardar estado	Save state
 Cargar estado	Load state
 Avance rápido (mantener)	Fast forward (hold)
@@ -35,6 +41,7 @@ inglés	English
 francés	French
 alemán	German
 japonés	Japanese
+Predeterminado	Default
 View	View
 Botón Xbox	Xbox button
 Menu	Menu
@@ -61,6 +68,7 @@ El código está vacío.	The code is empty.
 Falta la segunda mitad de la última línea (van de dos en dos).	The second half of the last line is missing (they go in pairs).
 Truco %1	Cheat %1
 Trucos - 	Cheats - 
+Guardar	Save
 Nuevo	New
 Borrar	Delete
 Importar…	Import…
@@ -70,7 +78,6 @@ XXXXXXXX YYYYYYYY\nXXXXXXXX YYYYYYYY\n…	XXXXXXXX YYYYYYYY\nXXXXXXXX YYYYYYYY\n
 Códigos <b>Gateway</b> para 3DS. Pega cada línea como «XXXXXXXX YYYYYYYY».	<b>Gateway</b> codes for 3DS. Paste each line as "XXXXXXXX YYYYYYYY".
 Códigos <b>Action Replay</b> para DS. Pega cada línea como «XXXXXXXX YYYYYYYY».	<b>Action Replay</b> codes for DS. Paste each line as "XXXXXXXX YYYYYYYY".
 Marca la casilla para activar un truco. Algunos trucos pueden colgar el juego o estropear la partida: guarda un estado antes de probarlos.	Tick the box to turn a cheat on. Some cheats can freeze the game or ruin your save: save a state before trying them.
-Guardar	Save
 (sin nombre)	(no name)
 Importar trucos	Import cheats
 Trucos (*.mch *.txt);;Todos los archivos (*)	Cheats (*.mch *.txt);;All files (*)
@@ -87,15 +94,39 @@ DS	DS
 Cancelar	Cancel
 Mando conectado: <b>%1</b>	Controller connected: <b>%1</b>
 No hay ningún mando conectado.	No controller is connected.
-Haz clic en una casilla y pulsa la tecla o el botón. Esc cancela; Supr deja la tecla sin asignar. Los cambios se aplican al guardar.	Click a box and press the key or button. Esc cancels; Delete leaves it unassigned. Changes apply when you save.
-<b>Botón de la consola</b>	<b>Console button</b>
-Teclado	Keyboard
-Mando	Controller
+Botones	Buttons
+Cruceta	D-Pad
+Arriba	Up
+Abajo	Down
+Izquierda	Left
+Derecha	Right
+Gatillos	Triggers
+Stick (3DS)	Circle Pad (3DS)
+C-Stick y cursor táctil	C-Stick and touch pointer
+Otros	Other
+Tocar con el cursor	Touch with the pointer
+Asignar todo el teclado	Map all keys
+Asignar todo el mando	Map all pad buttons
+Borrar todo	Clear all
+Haz clic en una casilla y pulsa la tecla (arriba) o el botón del mando (abajo). Esc cancela. Clic derecho: borrar o volver al valor de fábrica. Lo que pulses se ilumina. El ratón siempre toca la pantalla táctil.	Click a box and press the key (top) or the controller button (bottom). Esc cancels. Right-click: clear or restore the default. Whatever you press lights up. The mouse always touches the touchscreen.
+Valor de fábrica	Restore default
+Zona muerta	Deadzone
+Súbela si el personaje se mueve solo. Se suma a la pequeña zona muerta que ya aplica cada consola.	Raise it if the character moves on its own. It adds to the small deadzone each console already applies.
+Perfil:	Profile:
+Nuevo…	New…
+Perfil nuevo	New profile
+Renombrar…	Rename…
+Renombrar perfil	Rename profile
+Borrar perfil	Delete profile
+¿Borrar el perfil «%1»?	Delete the profile "%1"?
+Nombre:	Name:
+Ya hay un perfil con ese nombre.	There is already a profile with that name.
 La tecla %1 ya es un atajo del programa; elige otra.	The %1 key is already a program shortcut; choose another one.
 %1 estaba en «%2»: ese botón queda sin tecla.	%1 was assigned to "%2": that button is now unassigned.
-Teclado predeterminado	Default keyboard
-Mando predeterminado	Default controller
-El stick derecho del mando va siempre al C-Stick de la New 3DS. El ratón hace de pantalla táctil.	The controller's right stick always maps to the New 3DS C-Stick. The mouse works as the touch screen.
+Conecta un mando para asignar sus botones.	Connect a controller to assign its buttons.
+Listo: todos los botones asignados. Pulsa Guardar para usarlos.	Done: all buttons mapped. Press Save to use them.
+%1 de %2: pulsa la tecla para «%3». Supr la deja vacía; Esc termina.	%1 of %2: press the key for "%3". Del leaves it empty; Esc stops.
+%1 de %2: pulsa el botón del mando para «%3». Esc termina.	%1 of %2: press the controller button for "%3". Esc stops.
 Atajos para usar el emulador solo con el mando. Pueden ser un botón o dos a la vez (por ejemplo View + RB). Haz clic, pulsa el botón o la combinación y suelta.	Shortcuts to use the emulator with just the controller. They can be one button or two at once (for example View + RB). Click, press the button or combination and release.
 Quitar	Remove
 Atajos predeterminados	Default shortcuts
@@ -135,13 +166,144 @@ Carpeta: %1<br>	Folder: %1<br>
 <br><b>DS: faltan archivos, se usarán las BIOS libres.</b>	<br><b>DS: files are missing, the free BIOS will be used.</b>
 <br><b>DSi: listo.</b>	<br><b>DSi: ready.</b>
 <br><b>DSi: faltan archivos, los juegos se abrirán en modo DS.</b>	<br><b>DSi: files are missing, games will open in DS mode.</b>
-Conecta un mando para asignar sus botones.	Connect a controller to assign its buttons.
 Pulsa un botón…	Press a button…
 Pulsa el botón o la combinación…	Press the button or combination…
 Esperando el mando (6 segundos)…	Waiting for the controller (6 seconds)…
 No se pulsó nada: sin cambios.	Nothing was pressed: no changes.
 %1 estaba en «%2»: ese botón queda sin asignar en el mando.	%1 was assigned to "%2": that button is now unassigned on the controller.
 Esa combinación estaba en «%1»: ese atajo queda sin asignar.	That combination was assigned to "%1": that shortcut is now unassigned.
+Emulación	Emulation
+Región	Region
+Velocidad de la CPU	CPU clock speed
+Disposición de las pantallas	Screen layout
+Disposición	Layout
+Pantalla principal	Main screen
+Tamaño de la pantalla grande	Large screen size
+Botón de intercambiar pantallas	Swap screens button
+Intercambiar pantallas	Swap screens
+Modelo	Model
+Idioma	Language
+Idioma (sin firmware propio)	Language (without your own firmware)
+Almacenamiento	Storage
+Tarjeta SD virtual	Virtual SD card
+Carpeta de las partidas	Save data folder
+Imagen	Image
+Resolución interna	Internal resolution
+Filtro de pantalla	Screen filter
+Filtro de texturas	Texture filter
+Muestreo de texturas	Texture sampling
+3D estereoscópico	Stereoscopic 3D
+Modo 3D	3D mode
+Profundidad	Depth
+Texturas HD	HD textures
+Usar texturas personalizadas	Use custom textures
+Extraer las texturas del juego	Dump game textures
+Motor gráfico	Renderer
+API gráfica	Graphics API
+Sombreadores	Shaders
+Sombreadores por hardware	Hardware shaders
+Multiplicación precisa	Accurate multiplication
+Precisión rápida	Fast precision
+JIT de sombreadores	Shader JIT
+Guardar sombreadores en el disco	Disk shader cache
+Salida	Output
+Emulación de audio	Audio emulation
+Micrófono	Microphone
+Entrada	Input
+Stick derecho	Right stick
+Función	Function
+Pantalla táctil	Touchscreen
+Usar el ratón	Use the mouse
+Usar una pantalla táctil	Use a touch device
+Ocultar el cursor si no se usa	Hide the pointer when idle
+Movimiento	Motion
+Giroscopio y acelerómetro	Gyroscope and accelerometer
+Sensibilidad	Sensitivity
+CPU	CPU
+JIT de la CPU (mucho más rápido)	CPU JIT (much faster)
+Intérprete rápido (si no se usa el JIT)	Fast interpreter (when the JIT is off)
+General	General
+Sistema	System
+Mejoras	Enhancements
+Gráficos	Graphics
+Depuración	Debug
+Activado	Enabled
+Desactivado	Disabled
+Automático	Auto
+Ninguno	None
+Japón	Japan
+Estados Unidos	USA
+Europa	Europe
+Corea	Korea
+Taiwán	Taiwan
+Inglés	English
+Japonés	Japanese
+Francés	French
+Español	Spanish
+Alemán	German
+Italiano	Italian
+Neerlandés	Dutch
+Portugués	Portuguese
+Ruso	Russian
+Coreano	Korean
+Chino tradicional	Traditional Chinese
+Chino simplificado	Simplified Chinese
+3DS original	Original 3DS
+La de larpDs+ (recomendado)	larpDs+ folder (recommended)
+La de Azahar	Azahar folder
+Una encima de otra	One above the other
+Solo una pantalla	Single screen
+Una grande y una pequeña	One large, one small
+Lado a lado	Side by side
+La de arriba	Top
+La de abajo	Bottom
+Pulsar para cambiar	Press to toggle
+Mantener pulsado	Hold
+Como diga el juego	Game controlled
+Vecino más cercano	Nearest neighbor
+Lineal	Linear
+Apagado (2D)	Off (2D)
+Anaglifo (gafas rojo/cian)	Anaglyph (red/cyan glasses)
+Lado a lado (ancho completo)	Side by side (full width)
+Entrelazado (pantallas 3D)	Interlaced (3D displays)
+Entrelazado invertido	Reverse interlaced
+Cardboard VR	Cardboard VR
+Software (muy lento)	Software (very slow)
+HLE (rápida)	HLE (fast)
+LLE (precisa)	LLE (accurate)
+LLE (precisa, varios hilos)	LLE (accurate, multithreaded)
+Ruido de prueba	Static noise
+Micrófono de larpDs+	larpDs+ microphone
+Cursor táctil	Touch pointer
+C-Stick	C-Stick
+No	No
+Sí	Yes
+Las tuyas, si están	Yours, if present
+Siempre las libres	Always the free ones
+DSi (necesita tus archivos de DSi)	DSi (needs your DSi files)
+Píxeles nítidos (recomendado)	Sharp pixels (recommended)
+Suave	Smooth
+Píxeles exactos (sin suavizar)	Exact pixels (no smoothing)
+Líneas de TV (scanlines)	TV lines (scanlines)
+Rejilla LCD (como la pantalla real)	LCD grid (like the real screen)
+Nativa (%1)	Native (%1)
+Propiedades de %1	Properties of %1
+Trucos	Cheats
+Aceptar	OK
+Información	Info
+Nombre	Name
+Código	Code
+ID de título	Title ID
+Formato	Format
+Tamaño	Size
+Archivo	File
+Lo que está en morado es propio de este juego; lo demás usa la configuración global.	Items in purple are specific to this game; the rest use the global configuration.
+Restablecer ajustes del juego	Reset Game Settings
+Todo vuelve a usar la configuración global. Los trucos no se borran.	Everything goes back to the global configuration. Cheats are not deleted.
+Otras	Other
+Usar la global (%1)	Use global (%1)
+Usar la global	Use global
+Fijar velocidad	Set speed
 Menos de 1 min jugado	Less than 1 min played
 Sin jugar	Not played
 %1 h %2 min jugadas	%1 h %2 min played
@@ -166,6 +328,7 @@ Portadas medianas	Medium covers
 Portadas grandes	Large covers
 Cuadrícula	Grid
 Lista	List
+Recargar los juegos (Ctrl+R)	Reload games (Ctrl+R)
 Cambiar la carpeta de juegos	Change the games folder
 Elegir carpeta de juegos…	Choose games folder…
 Doble clic o Intro para jugar  ·  Clic derecho para más opciones  ·  Arrastra aquí una carpeta o un juego	Double-click or Enter to play  ·  Right-click for more options  ·  Drag a folder or a game here
@@ -177,20 +340,31 @@ Elegir otra carpeta…	Choose another folder…
 %1 juegos	%1 games
 %1 de %2	%1 of %2
 ▶  Jugar	▶  Play
+Ajustes de este juego…	Settings for this game…
+Trucos…	Cheats…
+Abrir carpeta	Open folder
+Del juego	Game folder
+De las partidas	Saves
+De las copias de seguridad	Backups
+Actualizaciones y DLC	Updates and DLC
+Instalar .cia…	Install .cia…
+Crear acceso directo en el escritorio	Create desktop shortcut
 ★  Quitar de favoritos	★  Remove from favorites
 ☆  Añadir a favoritos	☆  Add to favorites
+Portada	Cover
 Elegir portada…	Choose cover…
 Quitar portada	Remove cover
-Abrir la carpeta del juego	Open the game's folder
+Copiar ID del juego	Copy game ID
+Quitar de la biblioteca	Remove from library
 No se pudo iniciar el dibujo con OpenGL:\n	Could not start OpenGL rendering:\n
 Arriba y abajo	Top and bottom
-Lado a lado	Side by side
 Pantalla grande y pequeña	Large and small screen
-Solo una pantalla	Single screen
 &Archivo	&File
 &Abrir juego…	&Open game…
 Juegos &recientes	&Recent games
 Elegir &carpeta de juegos…	Choose games &folder…
+Recargar los &juegos de la biblioteca	Reload library &games
+Recuperar juegos quitados de la biblioteca	Restore games removed from the library
 &Volver a la biblioteca	&Back to the library
 &Guardar estado (ranura actual)	&Save state (current slot)
 C&argar estado (ranura actual)	&Load state (current slot)
@@ -205,11 +379,14 @@ Ranura anterior	Previous slot
 &Pausa	&Pause
 &Reiniciar	&Reset
 &Avance rápido (o mantén Tab)	&Fast forward (or hold Tab)
+&Velocidad del avance rápido	Fast-forward &speed
+Sin límite (lo que dé el PC)	Unlimited (as fast as the PC can)
+Avance rápido: %1	Fast forward: %1
 &Trucos…	&Cheats…
-Abrir otro &jugador (inalámbrico local de DS)…	Open another &player (DS local wireless)…
 Activar &rebobinar (mantén R para usarlo)	Enable &rewind (hold R to use it)
 Rebobinar activado	Rewind enabled
 Rebobinar desactivado	Rewind disabled
+&Multijugador	&Multiplayer
 &Ver	&View
 &Pantalla completa	&Full screen
 Modo &sofá (todo con el mando)	&Couch mode (everything with the controller)
@@ -222,11 +399,6 @@ Motor gráfico: %1 (se usará al volver a abrir el juego)	Graphics backend: %1 (
 Motor gráfico de 3DS: %1	3DS graphics backend: %1
 &Resolución interna	Internal &resolution
 &Filtro de imagen	Image &filter
-Píxeles nítidos (recomendado)	Sharp pixels (recommended)
-Suave	Smooth
-Píxeles exactos (sin suavizar)	Exact pixels (no smoothing)
-Líneas de TV (scanlines)	TV lines (scanlines)
-Rejilla LCD (como la pantalla real)	LCD grid (like the real screen)
 Siguiente filtro	Next filter
 &Config	&Settings
 &Controles…	&Controls…
@@ -240,14 +412,16 @@ Descargar &portadas automáticamente	Download &covers automatically
 Ay&uda	&Help
 &Teclas y controles	&Keys and controls
 &Acerca de	&About
-Trucos	Cheats
 Este núcleo no admite trucos.	This core doesn't support cheats.
 No se pudo guardar el archivo de trucos:\n	Could not save the cheats file:\n
 Trucos activos: %1	Active cheats: %1
 Sin trucos activos	No active cheats
+nuevos: %1	new: %1
+ya no están: %1	gone: %1
+Recargada, sin cambios	Reloaded, no changes
+Recargada	Reloaded
 Elegir portada para 	Choose cover for 
 Imágenes (*.png *.jpg *.jpeg *.bmp *.gif)	Images (*.png *.jpg *.jpeg *.bmp *.gif)
-Portada	Cover
 No se pudo leer esa imagen.	That image could not be read.
 No se pudo guardar la portada en 	Could not save the cover to 
 Carpeta de juegos	Games folder
@@ -266,6 +440,7 @@ Rebobinar no está disponible en 3DS (guardar el estado es demasiado lento)	Rewi
 No se puede rebobinar más	Can't rewind any further
 %1 (%2) - %3 fps - larpDs+	%1 (%2) - %3 fps - larpDs+
 Juego reiniciado	Game reset
+Dentro de una sala no se pueden cargar estados: sal de ella primero	While in a room you can't load states: leave it first
 Ranura %1  (vacía)	Slot %1  (empty)
 Ranura %1  ·  guardado %2	Slot %1  ·  saved %2
 Pantalla inferior en otra ventana	Bottom screen in a separate window
@@ -279,12 +454,12 @@ Filtro: 	Filter:
 Opciones de %1 (%2)	%1 options (%2)
 Algunas opciones solo se aplican al volver a abrir el juego.	Some options only apply when you reopen the game.
 Este núcleo no tiene opciones.	This core has no options.
-Aceptar	OK
+Usar los ajustes generales	Use the general settings
 %1: %2<br>	%1: %2<br>
 Teclas y controles	Keys and controls
 <b>Botones</b> (se cambian en Config → Controles)<table cellspacing='0' cellpadding='2'><tr><th align='left'>Consola</th><th align='left'>Teclado</th><th align='left'>Mando</th></tr>	<b>Buttons</b> (change them in Settings → Controls)<table cellspacing='0' cellpadding='2'><tr><th align='left'>Console</th><th align='left'>Keyboard</th><th align='left'>Controller</th></tr>
 </table>Ratón: clic izquierdo = pantalla táctil · clic derecho y arrastrar = inclinar la consola (giroscopio)<br>Mando: stick derecho = cursor táctil, pulsarlo (R3) = tocar · sensores del mando = giroscopio<br><br><b>Atajos del mando</b><br>	</table>Mouse: left click = touch screen · right click and drag = tilt the console (gyroscope)<br>Controller: right stick = touch cursor, press it (R3) = touch · controller sensors = gyroscope<br><br><b>Controller shortcuts</b><br>
-<br><b>Atajos del teclado</b><br>F5 / F9: guardar / cargar estado · F6 / F7: ranura anterior / siguiente<br>Ctrl+T: trucos · Ctrl+P: pausa · F1: reiniciar · Tab (mantener): avance rápido · R (mantener): rebobinar · M (mantener): soplar al micrófono · F10: modo sofá<br>F12: captura de pantalla · Mayús+F12: grabar vídeo (carpeta «capturas»)<br>F11: pantalla completa · Ctrl+1…4: tamaño · Ctrl+I: intercambiar pantallas · Ctrl+D: pantalla inferior en otra ventana · F8: siguiente filtro<br>Esc: salir de pantalla completa o volver a la biblioteca	<br><b>Keyboard shortcuts</b><br>F5 / F9: save / load state · F6 / F7: previous / next slot<br>Ctrl+T: cheats · Ctrl+P: pause · F1: reset · Tab (hold): fast forward · R (hold): rewind · M (hold): blow into the microphone · F10: couch mode<br>F12: screenshot · Shift+F12: record video ("capturas" folder)<br>F11: full screen · Ctrl+1…4: size · Ctrl+I: swap screens · Ctrl+D: bottom screen in a separate window · F8: next filter<br>Esc: leave full screen or go back to the library
+<br><b>Atajos del teclado</b><br>Ctrl+R: recargar los juegos de la biblioteca · F5 / F9: guardar / cargar estado · F6 / F7: ranura anterior / siguiente<br>Ctrl+T: trucos · Ctrl+P: pausa · F1: reiniciar · Tab (mantener): avance rápido · R (mantener): rebobinar · M (mantener): soplar al micrófono · F10: modo sofá<br>F12: captura de pantalla · Mayús+F12: grabar vídeo (carpeta «capturas»)<br>F11: pantalla completa · Ctrl+1…4: tamaño · Ctrl+I: intercambiar pantallas · Ctrl+D: pantalla inferior en otra ventana · F8: siguiente filtro<br>Esc: salir de pantalla completa o volver a la biblioteca	<br><b>Keyboard shortcuts</b><br>Ctrl+R: reload library games · F5 / F9: save / load state · F6 / F7: previous / next slot<br>Ctrl+T: cheats · Ctrl+P: pause · F1: reset · Tab (hold): fast forward · R (hold): rewind · M (hold): blow into the microphone · F10: couch mode<br>F12: screenshot · Shift+F12: record video ("capturas" folder)<br>F11: full screen · Ctrl+1…4: size · Ctrl+I: swap screens · Ctrl+D: bottom screen in a separate window · F8: next filter<br>Esc: leave full screen or go back to the library
 Acerca de	About
 emulador de DS y 3DS	DS and 3DS emulator
 Programa que reúne dos emuladores libres:	A program that brings together two free emulators:
@@ -296,7 +471,6 @@ Algunos cambios se aplicarán al volver a abrir el juego	Some changes will apply
 Configuración guardada	Settings saved
 dentro no hay ningún juego de DS ni de 3DS	there is no DS or 3DS game inside
 Descomprimiendo %1…	Unpacking %1…
-Una encima de otra	One above the other
 Una al lado de otra	Side by side
 Grande + pequeña	Large + small
 Solo una	Single
@@ -310,7 +484,6 @@ Cargar estado  (ranura %1%2)	Load state  (slot %1%2)
 , vacía	, empty
 Ranura:  ◀  %1  ▶	Slot:  ◀  %1  ▶
 Pantallas:  ◀  %1  ▶	Screens:  ◀  %1  ▶
-Intercambiar pantallas	Swap screens
 Filtro:  ◀  %1  ▶	Filter:  ◀  %1  ▶
 Captura de pantalla	Screenshot
 ● Parar la grabación	● Stop recording
@@ -320,11 +493,9 @@ Volver a la biblioteca	Back to the library
 Salir del modo sofá	Leave couch mode
 Modo sofá (pantalla completa)	Couch mode (full screen)
 Ⓐ Elegir   Ⓑ Volver al juego   ◀ ▶ Cambiar	Ⓐ Select   Ⓑ Back to the game   ◀ ▶ Change
-Apagado (2D)	Off (2D)
-Anaglifo (gafas rojo/cian)	Anaglyph (red/cyan glasses)
-Lado a lado (ancho completo)	Side by side (full width)
-Entrelazado (pantallas 3D)	Interlaced (3D displays)
-Cardboard VR	Cardboard VR
+Pokémon Classic / Kaeru WFC (recomendado)	Pokémon Classic / Kaeru WFC (recommended)
+WiiLink WFC	WiiLink WFC
+Wiimmfi (solo con juegos parcheados)	Wiimmfi (patched games only)
 &Partida guardada	Save &file
 Hacer &copia de seguridad ahora	Make a &backup now
 &Restaurar una copia…	&Restore a backup…
@@ -352,6 +523,22 @@ Este juego guardará sus propios ajustes	This game will keep its own settings
 Este juego vuelve a usar los ajustes generales	This game uses the general settings again
 Volver a abrir el juego	Reopen the game
 \n\n¿Reiniciar el juego ahora? Lo que no hayas guardado dentro del juego se perderá.	\n\nRestart the game now? Anything you haven't saved inside the game will be lost.
+3DS	3DS
+&Crear sala…	&Create room…
+Conexión &directa a una sala…	&Direct connection to a room…
+&Ver la sala actual	&View current room
+&Salir de la sala	&Leave the room
+Has salido de la sala	You left the room
+Abrir otro &jugador (inalámbrico local de DS)…	Open another &player (DS local wireless)…
+I&nternet de DS (online)	DS I&nternet (online)
+&Otro servidor (DNS)…	&Other server (DNS)…
+Internet de DS	DS Internet
+Dirección DNS del servidor (la da su página, por ejemplo 178.62.43.212):	Server DNS address (shown on its website, for example 178.62.43.212):
+Esa dirección no es válida. Son cuatro números separados por puntos.	That address is not valid. It must be four numbers separated by dots.
+¿Cómo se usa?	How does it work?
+Los servidores de Nintendo cerraron en 2014. Estos son servidores hechos por fans, gratuitos y ajenos a larpDs+ y a Nintendo: lo que funciona en cada juego depende de ellos.<br><br>1. Elige un servidor y abre (o reinicia) el juego.<br>2. Entra en la opción de internet del juego (Conexión Wi-Fi de Nintendo, CWF). La conexión ya está configurada: no hay que buscar ninguna red.<br><br>La primera vez el juego puede pedir que guardes un identificador nuevo: acepta. Los códigos de amigo quedan unidos a este PC; si copias tu partida a otro, copia también la carpeta «system».<br><br>Mientras juegues en línea no uses el avance rápido, el rebobinado ni los estados guardados: se corta la conexión.	Nintendo's servers closed in 2014. These are free servers made by fans, unrelated to larpDs+ and Nintendo: what works in each game depends on them.<br><br>1. Choose a server and open (or restart) the game.<br>2. Enter the game's internet option (Nintendo Wi-Fi Connection, WFC). The connection is already set up: there is no network to search for.<br><br>The first time, the game may ask you to save a new identifier: accept it. Friend codes stay tied to this PC; if you copy your save to another one, copy the «system» folder too.<br><br>While playing online do not use fast forward, rewind or save states: the connection drops.
+El cambio de internet se aplica al abrir el juego.	The internet change is applied when the game is opened.
+Se aplicará la próxima vez que abras el juego	It will be applied the next time you open the game
 Ranura GBA	GBA slot
 La ranura de GBA está vacía.	The GBA slot is empty.
 En la ranura de GBA está:\n	In the GBA slot:\n
@@ -364,16 +551,16 @@ Juego de GBA elegido: 	GBA game chosen:
 .\nSe usará al volver a abrir el juego.	.\nIt will be used when you reopen the game.
 Ranura de GBA vaciada. Se notará al volver a abrir el juego.	GBA slot emptied. It takes effect when you reopen the game.
 Instalar actualización o DLC	Install update or DLC
+\n\nPara usar lo instalado hay que volver a abrir el juego.	\n\nReopen the game to use what was installed.
+Instalar .cia	Install .cia
 Instalando 	Installing 
 …\nPuede tardar un poco.	…\nThis may take a while.
-Instalar .cia	Install .cia
 instalado	installed
 no se pudo abrir el archivo	the file could not be opened
 está cifrado: solo se pueden instalar .cia descifrados	it is encrypted: only decrypted .cia files can be installed
-la instalación se canceló; suele pasar si el contenido del .cia está cifrado	the installation was cancelled; this usually happens when the .cia content is encrypted
 no es un .cia válido	it is not a valid .cia
+la instalación se canceló; suele pasar si el contenido del .cia está cifrado	the installation was cancelled; this usually happens when the .cia content is encrypted
 no se pudo instalar (código %1)	could not install (code %1)
-\n\nPara usar lo instalado hay que volver a abrir el juego.	\n\nReopen the game to use what was installed.
 Poner amiibo	Place amiibo
 Amiibo (*.bin *.amiibo *.nfc);;Todos (*)	Amiibo (*.bin *.amiibo *.nfc);;All (*)
 Amiibo puesto: 	Amiibo placed: 
@@ -411,6 +598,16 @@ Exportar partida a la carpeta…	Export save to folder…
 Partidas de DS (*.sav)	DS saves (*.sav)
 Partida exportada	Save exported
 No se pudo exportar la partida	Could not export the save
+Este juego no trae un identificador.	This game has no ID.
+ID copiado: 	ID copied: 
+El juego dejará de aparecer en la biblioteca. No se borra ningún archivo ni partida.\n\n¿Continuar?	The game will no longer appear in the library. No files or saves are deleted.\n\nContinue?
+Ajustes de este juego	Settings for this game
+Ajustes de %1	Settings for %1
+Este juego tiene sus propios ajustes: lo que cambies aquí no afecta a los demás.	This game has its own settings: what you change here does not affect the others.
+Ahora usa los ajustes generales. Si cambias algo, este juego tendrá sus propios ajustes.	It currently uses the general settings. If you change something, this game will have its own settings.
+\n\nSe usará la próxima vez que abras el juego.	\n\nIt will be used the next time you open the game.
+Acceso directo creado en el escritorio.	Desktop shortcut created.
+No se pudo crear el acceso directo.	The shortcut could not be created.
 No se pudo hacer la captura	Could not take the screenshot
 Captura guardada en la carpeta «capturas»	Screenshot saved in the "capturas" folder
 No se pudo guardar la captura	Could not save the screenshot
@@ -460,11 +657,52 @@ No se pudo descargar la actualización.\n\n	Could not download the update.\n\n
 No se pudo instalar la actualización.\n\n	Could not install the update.\n\n
 \n\nlarpDs+ sigue en la versión 	\n\nlarpDs+ stays on version 
 no se pudo descomprimir el ZIP (tar %1)	could not unzip the ZIP (tar %1)
-el ZIP no trae MaxDs.exe	the ZIP doesn't contain MaxDs.exe
+el ZIP no trae larpDs.exe	the ZIP doesn't contain larpDs.exe
 no se pudo apartar 	could not move aside 
 no se pudo copiar 	could not copy 
 no se pudo crear un contexto OpenGL 3.3 o superior	could not create an OpenGL 3.3 or newer context
 Pantalla inferior - larpDs+	Bottom screen - larpDs+
+No se pudo conectar. Revisa la dirección y que quien creó la sala tenga el puerto abierto en su router.	Couldn't connect. Check the address, and that whoever created the room has the port open on their router.
+La contraseña de la sala no es correcta.	The room password is not correct.
+Ese apodo no vale o ya lo usa otra persona en la sala.	That nickname isn't valid or someone else in the room is already using it.
+La sala está llena.	The room is full.
+La sala usa otra versión: todos tienen que usar una versión compatible del emulador.	The room uses a different version: everyone needs a compatible version of the emulator.
+Ya hay en la sala una consola igual que la tuya. Pasa si los dos usáis una copia de la misma carpeta «saves».	There is already a console identical to yours in the room. This happens if you both use a copy of the same "saves" folder.
+Quien creó la sala te ha echado.	The person who created the room has removed you.
+Se cerró la sala o se perdió la conexión.	The room was closed or the connection was lost.
+No se pudo entrar en la sala.	Couldn't join the room.
+%1 ha entrado en la sala	%1 joined the room
+%1 ha salido de la sala	%1 left the room
+%1 ha sido expulsado de la sala	%1 was removed from the room
+Salas de 3DS	3DS rooms
+De 4 a 20 letras sin acentos o números	4 to 20 unaccented letters or numbers
+Tu apodo:	Your nickname:
+Entrar en una sala	Join a room
+Vacía si no tiene	Empty if it has none
+Entrar	Join
+Dirección:	Address:
+Contraseña:	Password:
+Crear una sala	Create a room
+Mi sala	My room
+Opcional	Optional
+Crear sala	Create room
+Jugadores:	Players:
+Puerto (UDP):	Port (UDP):
+Escribe un mensaje…	Type a message…
+Enviar	Send
+Salir de la sala	Leave the room
+Para jugar por internet, abre ese puerto UDP en tu router y da tu IP pública a los demás, o usad todos una VPN como Tailscale o ZeroTier. Comparte tu dirección solo con gente de confianza.	To play over the internet, open that UDP port on your router and give the others your public IP, or have everyone use a VPN such as Tailscale or ZeroTier. Share your address only with people you trust.
+Pide la dirección a quien creó la sala. Tú no tienes que abrir ningún puerto.	Ask whoever created the room for the address. You don't need to open any port.
+Conexión directa a una sala	Direct connection to a room
+Escribe un apodo de al menos 4 letras.	Enter a nickname of at least 4 letters.
+No se pudo crear la sala: ese puerto ya está en uso. Prueba con otro.	Couldn't create the room: that port is already in use. Try another one.
+Esa dirección no es válida. Ejemplo: 203.0.113.7 o 203.0.113.7:24872	That address isn't valid. Example: 203.0.113.7 or 203.0.113.7:24872
+Conectando…	Connecting…
+Estás en la sala. Entra ahora en el modo inalámbrico local del juego.	You are in the room. Now enter the game's local wireless mode.
+En tu misma red: %1\nPor internet: tu IP pública y el puerto UDP %2 abierto en el router.	On your own network: %1\nOver the internet: your public IP, with UDP port %2 open on the router.
+sin juego	no game
+Abre primero el juego de 3DS con el que vas a jugar.	First open the 3DS game you are going to play.
+Las salas unen el modo inalámbrico local de los juegos, como si las consolas estuvieran juntas. No conectan con los servidores de Nintendo.	Rooms connect the games' local wireless mode, as if the consoles were next to each other. They do not connect to Nintendo's servers.
 solo disponible en Windows	only available on Windows
 no se pudo iniciar Media Foundation	could not start Media Foundation
 el codificador de vídeo H.264 no acepta la imagen	the H.264 video encoder doesn't accept the image
@@ -475,20 +713,3 @@ Vulkan no está instalado (falta vulkan-1.dll; actualiza el controlador de la ta
 el controlador solo tiene Vulkan 1.0	the driver only has Vulkan 1.0
 el núcleo no pudo crear el dispositivo Vulkan	the core could not create the Vulkan device
 no hay memoria de vídeo compatible	there is no compatible video memory
-Ajustes de este juego…	Settings for this game…
-Trucos…	Cheats…
-Abrir carpeta	Open folder
-Del juego	Game folder
-De las partidas	Saves
-De las copias de seguridad	Backups
-Actualizaciones y DLC	Updates and DLC
-Instalar .cia…	Install .cia…
-Crear acceso directo en el escritorio	Create desktop shortcut
-Copiar ID del juego	Copy game ID
-Quitar de la biblioteca	Remove from library
-Recuperar juegos quitados de la biblioteca	Restore games removed from the library
-Este juego no trae un identificador.	This game has no ID.
-ID copiado: 	ID copied: 
-El juego dejará de aparecer en la biblioteca. No se borra ningún archivo ni partida.\n\n¿Continuar?	The game will no longer appear in the library. No files or saves are deleted.\n\nContinue?
-Acceso directo creado en el escritorio.	Desktop shortcut created.
-No se pudo crear el acceso directo.	The shortcut could not be created.

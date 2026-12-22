@@ -34,6 +34,20 @@ public:
     void stop();
     bool active() const { return active_; }
 
+    // Sin abrir ningún juego (desde la biblioteca):
+    // Pregunta al núcleo qué opciones tiene. `values` son los valores guardados (o los de por defecto).
+    struct OptionList {
+        std::vector<std::string> order;
+        std::map<std::string, CoreOption> info;
+        std::map<std::string, std::string> values;
+    };
+    bool read_options(const std::string& core_path, const std::map<std::string, std::string>& saved,
+                      OptionList& out, std::string& error);
+    // Prepara el núcleo de 3DS solo para install_cia(); al terminar hay que llamar a close_installer().
+    bool open_installer(const std::string& core_path, const std::map<std::string, std::string>& options,
+                        std::string& error);
+    void close_installer();
+
     // Ejecuta un fotograma (contexto OpenGL activo). No dibuja en la ventana.
     void run_frame();
     void reset();
@@ -62,6 +76,14 @@ public:
     bool load_amiibo(const std::string& path);
     void remove_amiibo();
 
+    // Salas de 3DS (inalámbrico local por red). Entrar no espera: el resultado llega con room_poll().
+    bool supports_rooms() const { return active_ && core_.symbol("maxds_room_poll"); }
+    bool room_host(const std::string& nick, const std::string& name, int port, const std::string& password, int slots);
+    bool room_join(const std::string& nick, const std::string& address, int port, const std::string& password);
+    void room_leave();
+    void room_say(const std::string& message);
+    std::string room_poll(); // estado, miembros y novedades (formato en maxds_extras.cpp)
+
     // Estado en memoria (para rebobinar).
     bool snapshot(std::vector<unsigned char>& out);
     bool restore(const std::vector<unsigned char>& data);
@@ -82,6 +104,7 @@ public:
     double sample_rate() const { return sample_rate_; }
 
 private:
+    bool open_core(const std::string& core_path, const std::map<std::string, std::string>& options, std::string& error);
     bool create_hw_fb(unsigned w, unsigned h, std::string& error);
     std::string state_path(int slot) const;
 
