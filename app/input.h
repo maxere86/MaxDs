@@ -50,6 +50,8 @@ public:
     void set_pad_map(const PadMap& map) { pad_map_ = map; }
     // Zona muerta de cada stick, en % (se suma a la que ya aplique el núcleo).
     void set_dead_zones(int left, int right) { dead_left_ = left; dead_right_ = right; }
+    // El stick izquierdo también vale de cruceta (consolas sin stick: DS).
+    void set_stick_as_dpad(bool on) { stick_dpad_ = on; }
     // Códigos que el juego no debe ver (botones usados en un atajo que se está pulsando).
     void set_suppressed(std::vector<int> codes) { suppressed_ = std::move(codes); }
     // Botones del mando recién pulsados (para moverse por la biblioteca).
@@ -74,6 +76,7 @@ public:
 private:
     bool control_down(int control) const;
     bool joypad(unsigned id) const;
+    bool stick_dpad(unsigned id) const;
     int16_t analog(unsigned index, unsigned id) const;
     int16_t pointer(unsigned id, const ViewRect& viewport) const;
     int game_magnitude(int code) const; // igual que magnitude, sin los códigos suprimidos
@@ -81,6 +84,7 @@ private:
     SDL_GameController* pad_ = nullptr;
     PadMap pad_map_ = default_pad_map();
     int dead_left_ = 0, dead_right_ = 0;
+    bool stick_dpad_ = false;
     std::vector<int> suppressed_;
     bool keys_[CtlCount] = {};
     bool nav_prev_[10] = {};

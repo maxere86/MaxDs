@@ -28,6 +28,7 @@ struct LibraryGame {
     QString title;        // nombre oficial (del juego) o, si no lo trae, el del archivo
     QString subtitle;
     QString publisher;
+    QString version;      // "Actualizado a 7.0.0  ·  con DLC"; vacío si no se sabe
     QImage icon;          // el icono que trae el juego
     QImage cover;         // portada puesta por el usuario (puede faltar)
     qint64 seconds = 0;   // tiempo jugado
@@ -44,7 +45,7 @@ QString last_played_text(const QDateTime& when);
 } // namespace Theme
 
 // Opciones del menú de un juego que resuelve la ventana principal.
-enum class GameAction { Settings, Cheats, InstallCia, OpenSaves, OpenBackups, Shortcut, CopyId, Remove };
+enum class GameAction { Settings, Cheats, InstallCia, OpenSaves, OpenAllSaves, OpenBackups, Shortcut, CopyId, Uninstall, Remove };
 
 class LibraryPage : public QWidget {
     Q_OBJECT

@@ -2,7 +2,7 @@
 
 <h1 align="center">larpDs+</h1>
 
-<p align="center">Un solo programa para jugar a <b>Nintendo DS</b> y <b>Nintendo 3DS</b> en Windows.<br>
+<p align="center">Un solo programa para jugar a <b>Nintendo DS</b> y <b>Nintendo 3DS</b> en Windows y Android.<br>
 Usa <a href="https://melonds.kuribo64.net/">melonDS</a> para DS y <a href="https://azahar-emu.org/">Azahar</a> para 3DS.</p>
 
 <p align="center"><b>Español</b> · <a href="README.en.md">English</a></p>
@@ -22,17 +22,18 @@ de tus propios juegos y consolas.
 - **Juegos comprimidos**: .zip, .7z y .rar (y los .zcci / .zcxi de 3DS).
 - **Estados guardados** en 10 ranuras, **rebobinar** (opcional) y avance rápido con velocidad a elegir (1.5x a 6x o sin límite).
 - **Mando** (XInput / SDL) con botones configurables:
+  - en DS, el stick izquierdo también vale de cruceta (se puede quitar en Controles);
   - el stick derecho mueve un cursor por la pantalla táctil;
   - **modo sofá** (F10) para manejar todo con el mando.
 - **Pantallas**: varias disposiciones, intercambio, ventana aparte para la pantalla inferior y filtros (LCD, TV…).
 - **3DS**:
   - OpenGL o Vulkan, resolución aumentada y 3D estereoscópico (anaglifo, lado a lado…);
-  - texturas HD, instalación de actualizaciones y DLC (.cia) y amiibo;
+  - texturas HD, instalación de juegos, actualizaciones y DLC (.cia) y amiibo;
   - giroscopio: con los sensores del mando o con clic derecho y arrastrar.
-  - **salas de 3DS** (Multijugador → Crear sala o Conexión directa): el inalámbrico local de los juegos con otras personas, por red local o internet (compatibles con las de Azahar);
+  - **salas de 3DS** (Multijugador → Crear sala o Conexión directa): el inalámbrico local de los juegos con otras personas, por red local o internet (compatibles con las de Azahar), con un buscador de salas públicas (la lista la mantiene gente ajena al proyecto);
 - **DS**:
   - resolución aumentada (2x a 5x) del 3D con el renderizador OpenGL de melonDS;
-  - **inalámbrico local**: abre otra ventana como jugador 2 (Multijugador → Abrir otro jugador) para jugar o intercambiar entre dos partidas;
+  - **inalámbrico local**: abre otra ventana como jugador 2 (Multijugador → Abrir otro jugador) para jugar o intercambiar entre dos partidas, o juega **con un móvil u otro PC de la misma Wi-Fi** (Multijugador → Jugar con un móvil u otro PC);
   - **internet** con servidores de fans (Multijugador → Internet de DS): intercambios, regalos y juego en línea;
   - modo DSi, ranura GBA (Pokémon, etc.) y micrófono (real, o mantener M para soplar).
 - **Trucos**: Action Replay (DS) y Gateway (3DS).
@@ -48,6 +49,12 @@ En [Releases](../../releases) hay un ZIP listo para usar: descomprímelo y abre 
 Es portable: las partidas y los ajustes se guardan en la misma carpeta.
 
 Requisitos: Windows 10/11 de 64 bits y una tarjeta gráfica con OpenGL 4.3 o Vulkan.
+
+### Android
+
+Hay una app propia para el móvil, con los mismos motores: baja `larpDs-android-X.Y.Z.apk` de
+[Releases](https://github.com/maxere86/MaxDs/releases) e instálalo. Hace falta Android 8 o posterior de 64 bits (arm64)
+y, para 3DS, un móvil potente. Avisa cuando hay una versión nueva. Más detalles en [`android/`](android/README.md).
 
 ## Compilar
 
@@ -69,7 +76,7 @@ cmake --build build --config Release --target emulador melonds_libretro --parall
 .\scripts\empaquetar.ps1 -Build .\build\bin -Destino C:\MaxDs -Publico
 
 # Publicar una versión nueva (sube antes VERSION en CMakeLists.txt y haz commit)
-.\scripts\publicar.ps1 -Build .\build\bin -Notas notas.md
+.\scripts\publicar.ps1 -Build .\build\bin -Notas notas.md   # con -Apk larpDs-android-X.Y.Z.apk, también la app de Android
 ```
 
 El programa queda en `build\bin\larpDs.exe`.
@@ -83,6 +90,7 @@ El programa queda en `build\bin\larpDs.exe`.
 | `cores/melonds_libretro/` | Adaptador libretro propio para melonDS |
 | `cores/azahar_extras/` | Funciones extra para Azahar (CIA, amiibo) |
 | `patches/` | Parches para compilar melonDS y Azahar con Visual Studio |
+| `android/` | La app para el móvil |
 | `idiomas/` | Traducciones de la interfaz (`en.txt`); se ponen al día con `scripts/extraer_textos.py` |
 | `scripts/` | Compilar Azahar, empaquetar, publicar y extraer los textos |
 

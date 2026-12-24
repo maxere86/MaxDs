@@ -88,6 +88,7 @@ bool read_nds(Reader& r, RomInfo& out) {
     uint8_t header[0x70];
     if (!r.read(0, header, sizeof(header))) return false;
     out.game_code.assign(reinterpret_cast<const char*>(header + 0x0C), 4);
+    out.version = header[0x1E];
     uint32_t banner_off = u32(header + 0x68);
     if (banner_off == 0) return false;
     std::vector<uint8_t> b = r.read(banner_off, 0x840);
@@ -169,6 +170,8 @@ bool read_ncch(Reader& r, uint64_t base, RomInfo& out) {
         out.game_code = product.substr(6, 4);
     uint64_t unit = 0x200ull << h[0x18E];
     uint64_t exefs = base + uint64_t(u32(h + 0x1A0)) * unit;
+    uint8_t ex[0x10]; // cabecera ampliada: solo se entiende sin cifrar
+    if ((h[0x18F] & 4) && u32(h + 0x180) != 0 && r.read(base + 0x200, ex, sizeof(ex))) out.version_major = u16(ex + 0x0E);
     if (u32(h + 0x1A4) == 0) return false;
     // Cabecera del ExeFS: 10 archivos (nombre de 8 bytes, posición, tamaño).
     // Si el juego está cifrado aquí no aparece "icon" y se devuelve false.
@@ -189,6 +192,8 @@ bool read_ncsd(Reader& r, RomInfo& out) {
     if (!r.read(0, h, sizeof(h)) || std::memcmp(h + 0x100, "NCSD", 4) != 0) return false;
     uint64_t unit = 0x200ull << h[0x18E];
     uint64_t first = uint64_t(u32(h + 0x120)) * unit; // partición 0: el juego
+    uint8_t v[2];
+    if (r.read(0x310, v, sizeof(v))) out.version = u16(v);
     return first != 0 && read_ncch(r, first, out);
 }
 

@@ -20,6 +20,8 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#elif defined(__ANDROID__)
+#include <dlfcn.h>
 #endif
 
 namespace fs = std::filesystem;
@@ -317,8 +319,8 @@ bool AAC_DecodeFrame(AACDecoder*, const void*, int, void*, int) { return false; 
 
 // ------------------------------------------------------------------ Accesorios
 bool Addon_KeyDown(KeyType, void*) { return false; }
-void Addon_RumbleStart(u32, void*) {}
-void Addon_RumbleStop(void*) {}
+void Addon_RumbleStart(u32, void*) { if (g_melon.rumble) g_melon.rumble(0, RETRO_RUMBLE_STRONG, 0xFFFF); }
+void Addon_RumbleStop(void*) { if (g_melon.rumble) g_melon.rumble(0, RETRO_RUMBLE_STRONG, 0); }
 float Addon_MotionQuery(MotionQueryType type, void*) {
     return type == MotionAccelerationZ ? 9.80665f : 0.0f; // consola quieta y en horizontal
 }
@@ -327,6 +329,8 @@ float Addon_MotionQuery(MotionQueryType type, void*) {
 DynamicLibrary* DynamicLibrary_Load(const char* lib) {
 #ifdef _WIN32
     return reinterpret_cast<DynamicLibrary*>(LoadLibraryA(lib));
+#elif defined(__ANDROID__) // el JIT pide así la memoria compartida
+    return reinterpret_cast<DynamicLibrary*>(dlopen(lib, RTLD_NOW));
 #else
     (void)lib;
     return nullptr;
@@ -335,6 +339,8 @@ DynamicLibrary* DynamicLibrary_Load(const char* lib) {
 void DynamicLibrary_Unload(DynamicLibrary* lib) {
 #ifdef _WIN32
     if (lib) FreeLibrary(reinterpret_cast<HMODULE>(lib));
+#elif defined(__ANDROID__)
+    if (lib) dlclose(lib);
 #else
     (void)lib;
 #endif
@@ -342,6 +348,8 @@ void DynamicLibrary_Unload(DynamicLibrary* lib) {
 void* DynamicLibrary_LoadFunction(DynamicLibrary* lib, const char* name) {
 #ifdef _WIN32
     return lib ? reinterpret_cast<void*>(GetProcAddress(reinterpret_cast<HMODULE>(lib), name)) : nullptr;
+#elif defined(__ANDROID__)
+    return lib ? dlsym(lib, name) : nullptr;
 #else
     (void)lib; (void)name;
     return nullptr;

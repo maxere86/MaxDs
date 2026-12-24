@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 # La versión de larpDs+: súbela antes de publicar (scripts/publicar.ps1 lo comprueba).
-project(Emulador VERSION 1.4.0 LANGUAGES C CXX)
+project(Emulador VERSION 1.5.0 LANGUAGES C CXX)
 # Aplicación "larpDs+" en discord.com/developers (estado en Discord; vacío = desactivado). Es público.
 set(MAXDS_DISCORD_ID "1583583324050296834" CACHE STRING "Application ID de Discord")
 configure_file(cmake/maxds_version.h.in "${CMAKE_BINARY_DIR}/generated/maxds_version.h" @ONLY)
@@ -64,6 +64,10 @@ add_executable(emulador WIN32
     app/qt/game_properties.cpp
     app/qt/rooms_dialog.cpp
     app/qt/rooms_dialog.h
+    app/qt/lan_dialog.cpp
+    app/qt/lan_dialog.h
+    app/qt/lobby_dialog.cpp
+    app/qt/lobby_dialog.h
     app/qt/game_properties.h
     app/qt/main_window_extras.cpp
     app/qt/main_window_couch.cpp
@@ -175,6 +179,7 @@ if (BUILD_MELONDS)
         cores/melonds_libretro/libretro.cpp
         cores/melonds_libretro/platform.cpp
         cores/melonds_libretro/local_mp.cpp
+        cores/melonds_libretro/lan_mp.cpp
         cores/melonds_libretro/internet.cpp
     )
     target_include_directories(melonds_libretro PRIVATE external/libretro cores/melonds_libretro)

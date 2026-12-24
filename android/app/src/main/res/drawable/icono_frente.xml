@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El mismo dibujo que res/MaxDs.png, dentro de la zona segura del icono. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="860" android:viewportHeight="860">
+    <group android:translateX="174" android:translateY="174">
+        <path android:fillColor="#363B45" android:pathData="M108,24h296a40,40 0,0 1,40 40v143a40,40 0,0 1,-40 40h-296a40,40 0,0 1,-40 -40v-143a40,40 0,0 1,40 -40z" />
+        <path android:fillColor="#8F7BFF" android:pathData="M120,52h272a12,12 0,0 1,12 12v148a12,12 0,0 1,-12 12h-272a12,12 0,0 1,-12 -12v-148a12,12 0,0 1,12 -12z" />
+        <path android:fillColor="#22242E" android:pathData="M98,248h316a10,10 0,0 1,10 10v4a10,10 0,0 1,-10 10h-316a10,10 0,0 1,-10 -10v-4a10,10 0,0 1,10 -10z" />
+        <path android:fillColor="#363B45" android:pathData="M108,272h296a40,40 0,0 1,40 40v136a40,40 0,0 1,-40 40h-296a40,40 0,0 1,-40 -40v-136a40,40 0,0 1,40 -40z" />
+        <path android:fillColor="#6B58E0" android:pathData="M178,300h156a10,10 0,0 1,10 10v112a10,10 0,0 1,-10 10h-156a10,10 0,0 1,-10 -10v-112a10,10 0,0 1,10 -10z" />
+        <path android:fillColor="#E4E6F0" android:pathData="M104,344h20v20h20v20h-20v20h-20v-20h-20v-20h20z" />
+        <path android:fillColor="#E4E6F0" android:pathData="M394,342m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0M394,406m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0M362,374m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0M426,374m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0" />
+    </group>
+</vector>

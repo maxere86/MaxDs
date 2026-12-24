@@ -16,7 +16,9 @@
 #include <QSettings>
 #include <QSpinBox>
 #include <QStackedWidget>
+#include <QTimer>
 #include <QVBoxLayout>
+#include "lobby_dialog.h"
 #include "tr.h"
 
 namespace {
@@ -35,8 +37,10 @@ QString error_text(const QString& code) {
     return T("No se pudo entrar en la sala.");
 }
 
+} // namespace
+
 // Direcciones de este PC en la red de casa, para compartirlas con quien esté en la misma.
-QStringList local_addresses() {
+QStringList RoomsDialog::local_addresses() {
     QStringList out;
     for (const QNetworkInterface& card : QNetworkInterface::allInterfaces()) {
         const auto flags = card.flags();
@@ -50,8 +54,6 @@ QStringList local_addresses() {
     }
     return out;
 }
-
-} // namespace
 
 RoomStatus RoomStatus::parse(const QString& text) {
     RoomStatus s;
@@ -122,6 +124,10 @@ RoomsDialog::RoomsDialog(QSettings& settings, QWidget* parent) : QDialog(parent)
     jf->addRow(T("Dirección:"), address_);
     jf->addRow(T("Contraseña:"), join_password_);
     jf->addRow(join_button_);
+    auto* browse_button = new QPushButton(T("Buscar salas públicas…"));
+    browse_button->setAutoDefault(false);
+    connect(browse_button, &QPushButton::clicked, this, &RoomsDialog::browse);
+    jf->addRow(browse_button);
     out->addWidget(join_box);
 
     auto* host_box = host_box_ = new QGroupBox(T("Crear una sala"));
@@ -208,14 +214,38 @@ void RoomsDialog::set_page(Page page) {
     help_->setText(page == Create
         ? T("Para jugar por internet, abre ese puerto UDP en tu router y da tu IP pública a los demás, o usad todos una "
             "VPN como Tailscale o ZeroTier. Comparte tu dirección solo con gente de confianza.")
-        : T("Pide la dirección a quien creó la sala. Tú no tienes que abrir ningún puerto."));
+        : T("Pide la dirección a quien creó la sala o elige una pública. Tú no tienes que abrir ningún puerto."));
     if (state_ != RoomStatus::Inside) {
         setWindowTitle(page == Create ? T("Crear sala") : T("Conexión directa a una sala"));
         status_->clear();
     }
 }
 
+void RoomsDialog::browse() {
+    set_page(Join);
+    LobbyDialog lobby(settings_, this);
+    if (lobby.exec() != QDialog::Accepted || state_ != RoomStatus::Outside) return;
+    const PublicRoom room = lobby.chosen();
+    address_->setText(room.address);
+    join_password_->clear();
+    if (room.password) {
+        show_error(QString(T("«%1» pide contraseña: escríbela y pulsa Entrar.")).arg(room.name));
+        join_password_->setFocus();
+    } else if (join_button_->isEnabled()) {
+        start(false);
+    } else {
+        show_error(QString(T("Sala elegida: %1. Abre el juego de 3DS, vuelve aquí y pulsa Entrar.")).arg(room.name));
+    }
+}
+
 void RoomsDialog::test_start(const QString& target) {
+    if (target == "lista") {
+        nick_->setText("Invitado");
+        QTimer::singleShot(4000, this, [this] {
+            for (auto* d : findChildren<LobbyDialog*>()) d->test_choose("salas_publicas.png");
+        });
+        return browse();
+    }
     bool hosting = false;
     const int port = target.toInt(&hosting);
     set_page(hosting ? Create : Join);

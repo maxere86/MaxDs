@@ -82,6 +82,9 @@ public:
     bool room_join(const std::string& nick, const std::string& address, int port, const std::string& password);
     void room_leave();
     void room_say(const std::string& message);
+    // DS por Wi-Fi con móviles u otros PC (se pide con la opción "maxds_lan" al abrir el juego).
+    std::string lan_poll(); // Lan::status de cores/melonds_libretro/lan_mp.h; vacío si el núcleo no lo tiene
+    void lan_leave();
     std::string room_poll(); // estado, miembros y novedades (formato en maxds_extras.cpp)
 
     // Estado en memoria (para rebobinar).

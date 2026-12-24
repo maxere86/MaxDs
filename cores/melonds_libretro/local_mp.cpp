@@ -6,7 +6,10 @@
 // procesos separados): una cola circular de paquetes, otra de respuestas, un mutex con nombre
 // y un semáforo por jugador para despertar al que tiene paquetes nuevos.
 
+// Con móviles u otros PC de la red Wi-Fi se usa lan_mp.cpp en su lugar.
+
 #include "local_mp.h"
+#include "lan_mp.h"
 
 #include <cstdio>
 #include <cstring>
@@ -51,6 +54,7 @@ Shared* shm = nullptr;
 int me = -1;                 // 0..3
 uint32_t packet_read = 0, reply_read = 0;
 int last_host = -1;
+bool lan = false;            // en una partida por Wi-Fi
 
 struct Lock {
 #ifdef _WIN32
@@ -156,6 +160,8 @@ int recv_generic(uint8_t* packet, bool block, uint64_t* timestamp) {
 namespace LocalMP {
 
 bool init(int player) {
+    lan = Lan::ready();
+    if (lan) return true;
 #ifdef _WIN32
     if (shm) return true;
     if (player < 1 || player > kMaxPlayers) return false;
@@ -183,6 +189,9 @@ bool init(int player) {
 }
 
 void shutdown() {
+    if (lan) Lan::end();
+    Lan::leave();
+    lan = false;
 #ifdef _WIN32
     if (shm) end();
     for (auto& row : sems)
@@ -197,6 +206,7 @@ void shutdown() {
 }
 
 void begin() {
+    if (lan) return Lan::begin();
     if (!shm) return;
     Lock lock;
     packet_read = shm->packet_write;
@@ -207,24 +217,31 @@ void begin() {
 }
 
 void end() {
+    if (lan) return Lan::end();
     if (!shm) return;
     Lock lock;
     shm->connected &= uint16_t(~(1 << me));
 }
 
-int send_packet(uint8_t* data, int len, uint64_t ts) { return send_generic(0, data, len, ts); }
-int recv_packet(uint8_t* data, uint64_t* ts) { return recv_generic(data, false, ts); }
-int send_cmd(uint8_t* data, int len, uint64_t ts) { return send_generic(1, data, len, ts); }
-int send_reply(uint8_t* data, int len, uint64_t ts, uint16_t aid) { return send_generic(2 | (uint32_t(aid) << 16), data, len, ts); }
-int send_ack(uint8_t* data, int len, uint64_t ts) { return send_generic(3, data, len, ts); }
+void new_frame() { if (lan) Lan::new_frame(); }
+
+int send_packet(uint8_t* data, int len, uint64_t ts) { return lan ? Lan::send_packet(data, len, ts) : send_generic(0, data, len, ts); }
+int recv_packet(uint8_t* data, uint64_t* ts) { return lan ? Lan::recv_packet(data, ts) : recv_generic(data, false, ts); }
+int send_cmd(uint8_t* data, int len, uint64_t ts) { return lan ? Lan::send_cmd(data, len, ts) : send_generic(1, data, len, ts); }
+int send_reply(uint8_t* data, int len, uint64_t ts, uint16_t aid) {
+    return lan ? Lan::send_reply(data, len, ts, aid) : send_generic(2 | (uint32_t(aid) << 16), data, len, ts);
+}
+int send_ack(uint8_t* data, int len, uint64_t ts) { return lan ? Lan::send_ack(data, len, ts) : send_generic(3, data, len, ts); }
 
 int recv_host_packet(uint8_t* data, uint64_t* ts) {
+    if (lan) return Lan::recv_host_packet(data, ts);
     if (!shm) return 0;
     if (last_host != -1 && !(shm->connected & (1 << last_host))) return -1; // el anfitrión se fue
     return recv_generic(data, true, ts);
 }
 
 uint16_t recv_replies(uint8_t* data, uint64_t ts, uint16_t aidmask) {
+    if (lan) return Lan::recv_replies(data, ts, aidmask);
     if (!shm) return 0;
     uint16_t ret = 0;
     uint16_t mine = uint16_t(1 << me);
@@ -255,6 +272,6 @@ uint16_t recv_replies(uint8_t* data, uint64_t ts, uint16_t aidmask) {
     }
 }
 
-int player() { return me + 1; }
+int player() { return lan ? Lan::player() : me + 1; }
 
 } // namespace LocalMP

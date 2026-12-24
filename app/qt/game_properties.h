@@ -22,6 +22,7 @@ public:
         QImage icon;
         QString console; // "DS" o "3DS"
         QString name, id, format, size, path;
+        QString version, update, dlc; // actualización y DLC: solo 3DS
     };
     // `global` = opciones del núcleo con los valores generales; `own` = solo las que el juego cambia.
     GameProperties(const Info& info, const EmuSession::OptionList& global,

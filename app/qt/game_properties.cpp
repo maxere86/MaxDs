@@ -205,6 +205,11 @@ QWidget* GameProperties::build_info(const Info& info) {
     };
     row(T("Nombre"), info.name);
     row(info.console == "DS" ? T("Código") : T("ID de título"), info.id);
+    row(T("Versión"), info.version);
+    if (info.console != "DS") {
+        row(T("Actualización"), info.update);
+        row("DLC", info.dlc);
+    }
     row(T("Formato"), info.format);
     row(T("Tamaño"), info.size);
     row(T("Archivo"), info.path);

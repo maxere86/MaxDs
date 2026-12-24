@@ -1,5 +1,6 @@
 #include "tr.h"
 #include "library_page.h"
+#include "library.h"
 
 #include <QApplication>
 #include <QButtonGroup>
@@ -31,7 +32,7 @@
 namespace {
 
 enum Role {
-    PathRole = Qt::UserRole + 1, ConsoleRole, TitleRole, SubtitleRole, PublisherRole,
+    PathRole = Qt::UserRole + 1, ConsoleRole, TitleRole, SubtitleRole, PublisherRole, VersionRole,
     IconRole, CoverRole, SecondsRole, LastRole, SearchRole, TintRole, FavoriteRole,
 };
 
@@ -367,7 +368,9 @@ public:
         title->setText(i.data(TitleRole).toString());
         QString sub = i.data(SubtitleRole).toString();
         QString pub = i.data(PublisherRole).toString();
-        subtitle->setText(sub.isEmpty() ? pub : (pub.isEmpty() ? sub : sub + "  ·  " + pub));
+        QStringList parts{sub, pub, i.data(VersionRole).toString()};
+        parts.removeAll(QString());
+        subtitle->setText(parts.join("  ·  "));
         icon_ = i.data(IconRole).value<QImage>();
         cover_ = i.data(CoverRole).value<QImage>();
         tint_ = i.data(TintRole).value<QColor>();
@@ -699,6 +702,7 @@ void LibraryPage::set_games(const QList<LibraryGame>& games, const QString& fold
         item->setData(g.title, TitleRole);
         item->setData(g.subtitle, SubtitleRole);
         item->setData(g.publisher, PublisherRole);
+        item->setData(g.version, VersionRole);
         item->setData(g.icon, IconRole);
         item->setData(g.cover, CoverRole);
         item->setData(g.seconds, SecondsRole);
@@ -706,7 +710,7 @@ void LibraryPage::set_games(const QList<LibraryGame>& games, const QString& fold
         item->setData(icon_tint(g.icon), TintRole);
         item->setData(is_favorite(g.path), FavoriteRole);
         item->setData(g.title + " " + g.subtitle + " " + g.publisher + " " + QFileInfo(g.path).fileName(), SearchRole);
-        item->setToolTip(QDir::toNativeSeparators(g.path));
+        item->setToolTip((g.version.isEmpty() ? QString() : g.version + "\n") + QDir::toNativeSeparators(g.path));
         model_->appendRow(item);
     }
     filter_->refresh();
@@ -778,15 +782,16 @@ void LibraryPage::fill_game_menu(QMenu* menu, const QString& path) {
     menu->addSeparator();
     add(menu, T("Ajustes de este juego…"), GameAction::Settings);
     add(menu, T("Trucos…"), GameAction::Cheats);
+    add(menu, T("Abrir la partida guardada"), GameAction::OpenSaves);
 
     QMenu* folders = menu->addMenu(T("Abrir carpeta"));
     connect(folders->addAction(T("Del juego")), &QAction::triggered, this,
             [this, path] { emit open_folder_requested(path); });
-    add(folders, T("De las partidas"), GameAction::OpenSaves);
+    add(folders, T("De todas las partidas"), GameAction::OpenAllSaves);
     add(folders, T("De las copias de seguridad"), GameAction::OpenBackups);
 
     if (console == "3DS") {
-        QMenu* updates = menu->addMenu(T("Actualizaciones y DLC"));
+        QMenu* updates = menu->addMenu(T("Instalar juegos, actualizaciones y DLC"));
         add(updates, T("Instalar .cia…"), GameAction::InstallCia);
     }
     add(menu, T("Crear acceso directo en el escritorio"), GameAction::Shortcut);
@@ -802,6 +807,7 @@ void LibraryPage::fill_game_menu(QMenu* menu, const QString& path) {
     add(menu, T("Copiar ID del juego"), GameAction::CopyId);
     menu->addSeparator();
     add(menu, T("Quitar de la biblioteca"), GameAction::Remove);
+    if (!installed_id(path.toStdString()).empty()) add(menu, T("Desinstalar…"), GameAction::Uninstall);
 }
 
 void LibraryPage::pad_move(int key) {
@@ -841,7 +847,10 @@ bool LibraryPage::eventFilter(QObject* obj, QEvent* e) {
 
 // ==================================================================== Favoritos
 
-static QString favorite_key(const QString& path) { return QFileInfo(path).absoluteFilePath().toLower(); }
+static QString favorite_key(const QString& path) {
+    const std::string id = installed_id(path.toStdString()); // los instalados, por su número: no dependen de la carpeta
+    return id.empty() ? QFileInfo(path).absoluteFilePath().toLower() : QString::fromStdString("instalado:" + id);
+}
 
 bool LibraryPage::is_favorite(const QString& path) const {
     return settings_.value("biblioteca/favoritos").toStringList().contains(favorite_key(path));

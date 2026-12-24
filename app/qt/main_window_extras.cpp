@@ -28,6 +28,7 @@
 #include <QMenu>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QProcess>
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QRegularExpression>
@@ -35,6 +36,7 @@
 #include <QTabWidget>
 #include <QTimer>
 #include <QUrl>
+#include <QtEndian>
 #include <atomic>
 #include <chrono>
 #include <functional>
@@ -158,7 +160,7 @@ void MainWindow::build_system_extras(QMenu* system) {
 
     act_gba_ = system->addAction(T("Ranura &GBA (DS)…"));
     connect(act_gba_, &QAction::triggered, this, &MainWindow::choose_gba_cart);
-    act_cia_ = system->addAction(T("Instalar &actualización o DLC (.cia)…"));
+    act_cia_ = system->addAction(T("&Instalar .cia (juego, actualización o DLC)…"));
     connect(act_cia_, &QAction::triggered, this, &MainWindow::install_cia);
     amiibo_menu_ = system->addMenu(T("Ami&ibo (3DS)"));
     connect(amiibo_menu_->addAction(T("&Poner amiibo…")), &QAction::triggered, this, &MainWindow::insert_amiibo);
@@ -205,7 +207,7 @@ void MainWindow::sync_extra_menus() {
     act_per_game_->setEnabled(active);
     { QSignalBlocker b(act_per_game_); act_per_game_->setChecked(per_game_active()); }
     act_gba_->setEnabled(ds);
-    act_cia_->setEnabled(session_.supports_cia());
+    act_cia_->setEnabled(!active || session_.supports_cia());
     if (session_.supports_rooms()) { if (!room_timer_.isActive()) room_timer_.start(400); }
     else if (room_timer_.isActive()) { room_timer_.stop(); poll_room(); }
     amiibo_menu_->setEnabled(session_.supports_amiibo());
@@ -278,6 +280,8 @@ void MainWindow::add_launch_extras(const std::string& core_name, std::map<std::s
         if (!opts_.gba.isEmpty()) gba = opts_.gba; // pruebas
         if (!gba.isEmpty() && QFileInfo::exists(gba)) options[kGbaVar] = QDir::toNativeSeparators(gba).toUtf8().toStdString();
         options["maxds_jugador"] = std::to_string(opts_.player); // multijugador local: su partida y su MAC
+        if (!opts_.test_lan.isEmpty() && opts_.test_lan != "buscar") lan_request_ = opts_.test_lan == "crear" ? "crear\tPC\tPrueba" : "unirse\t" + opts_.test_lan + "\tPC";
+        if (!lan_request_.isEmpty()) options["maxds_lan"] = lan_request_.toStdString();
         QString dns = opts_.dns;
         if (dns.isEmpty() && opts_.frames <= 0) dns = settings_.value(kOnlineKey).toString();
         if (valid_dns(dns)) options["maxds_dns"] = dns.toStdString();
@@ -285,6 +289,7 @@ void MainWindow::add_launch_extras(const std::string& core_name, std::map<std::s
 }
 
 void MainWindow::after_launch_extras() {
+    start_lan_watch();
     // Filtro: el del juego si tiene ajustes propios; si no, el general (salvo en pruebas).
     if (opts_.filter < 0) {
         int filter = settings_.value("imagen/filtro", 0).toInt();
@@ -320,6 +325,8 @@ void MainWindow::build_multiplayer_menu(QMenu* menu) {
     menu->addSection(T("3DS"));
     act_room_create_ = add_action(menu, T("&Crear sala…"), QKeySequence("Ctrl+N"), nullptr);
     connect(act_room_create_, &QAction::triggered, this, [this] { open_rooms(RoomsDialog::Create); });
+    act_room_browse_ = add_action(menu, T("&Buscar salas públicas…"), {}, nullptr);
+    connect(act_room_browse_, &QAction::triggered, this, [this] { open_rooms(RoomsDialog::Join); rooms_->browse(); });
     act_room_join_ = add_action(menu, T("Conexión &directa a una sala…"), QKeySequence("Ctrl+Shift+N"), nullptr);
     connect(act_room_join_, &QAction::triggered, this, [this] { open_rooms(RoomsDialog::Join); });
     menu->addSeparator();
@@ -334,6 +341,11 @@ void MainWindow::build_multiplayer_menu(QMenu* menu) {
     connect(&room_timer_, &QTimer::timeout, this, &MainWindow::poll_room);
     menu->addSection(T("DS"));
     add_action(menu, T("Abrir otro &jugador (inalámbrico local de DS)…"), {}, &MainWindow::open_player_window);
+    add_action(menu, T("Jugar con un &móvil u otro PC (misma Wi-Fi)…"), {}, &MainWindow::open_lan);
+    act_lan_leave_ = add_action(menu, T("Salir de la partida por &Wi-Fi"), {}, nullptr);
+    act_lan_leave_->setEnabled(false);
+    connect(act_lan_leave_, &QAction::triggered, this, [this] { session_.lan_leave(); poll_lan(); });
+    connect(&lan_timer_, &QTimer::timeout, this, &MainWindow::poll_lan);
     build_online_menu(menu);
     sync_room_menu();
 }
@@ -342,6 +354,7 @@ void MainWindow::sync_room_menu() {
     const bool outside = room_state_ == RoomStatus::Outside, inside = room_state_ == RoomStatus::Inside;
     act_room_create_->setEnabled(outside);
     act_room_join_->setEnabled(outside);
+    act_room_browse_->setEnabled(outside);
     act_room_show_->setEnabled(inside);
     act_room_leave_->setEnabled(inside);
 }
@@ -473,13 +486,19 @@ void MainWindow::choose_gba_cart() {
 // ==================================================================== Instalar .cia (3DS)
 
 QStringList MainWindow::choose_cia_files() {
-    QStringList files = QFileDialog::getOpenFileNames(this, T("Instalar actualización o DLC"),
+    QStringList files = QFileDialog::getOpenFileNames(this, T("Instalar juegos, actualizaciones o DLC"),
         settings_.value("ultima_carpeta_cia", games_folder()).toString(), "Archivos CIA (*.cia)");
     if (!files.isEmpty()) settings_.setValue("ultima_carpeta_cia", QFileInfo(files[0]).absolutePath());
     return files;
 }
 
 void MainWindow::install_cia() {
+    if (!session_.active()) { // desde la biblioteca
+        const int idx = core_for_file(cores_, "x.app");
+        if (idx < 0) QMessageBox::warning(this, T("Instalar .cia"), T("Falta el núcleo de 3DS en la carpeta cores."));
+        else install_cia_from_library(QString(), cores_[idx]);
+        return;
+    }
     if (!session_.supports_cia()) return;
     QStringList files = choose_cia_files();
     if (files.isEmpty()) return;
@@ -487,14 +506,36 @@ void MainWindow::install_cia() {
     if (!paused_) toggle_pause();
     QStringList report;
     int installed = install_cia_files(files, report);
-    if (installed > 0 && reopen_game(report.join("\n") + T("\n\nPara usar lo instalado hay que volver a abrir el juego.")))
+    // Un juego no afecta al que está abierto: no hace falta reiniciarlo.
+    if (installed > 0 && installed_extras_ == 0) {
+        QMessageBox::information(this, T("Instalar .cia"), report.join("\n") + T("\n\nLo encontrarás en la biblioteca."));
+    } else if (installed > 0 && reopen_game(report.join("\n") + T("\n\nPara usar lo instalado hay que volver a abrir el juego.")))
         return;
     if (installed == 0) QMessageBox::warning(this, T("Instalar .cia"), report.join("\n"));
     if (!was_paused && paused_) toggle_pause();
 }
 
+// Número del título de un .cia: "00040000…" juego, "0004000E…" actualización, "0004008C…" DLC.
+static QString cia_title_id(const QString& file) {
+    QFile in(file);
+    if (!in.open(QIODevice::ReadOnly)) return {};
+    const QByteArray h = in.read(0x20);
+    if (h.size() < 0x20) return {};
+    auto u32 = [&](int at) { return qint64(qFromLittleEndian<quint32>(h.constData() + at)); };
+    auto pad = [](qint64 n) { return (n + 63) & ~qint64(63); };
+    const qint64 tmd = pad(u32(0)) + pad(u32(8)) + pad(u32(12)); // cabecera, certificados y ticket
+    if (!in.seek(tmd)) return {};
+    const QByteArray type = in.read(4);
+    if (type.size() < 4) return {};
+    const int kind = uchar(type[3]) % 3; // RSA-4096, RSA-2048 o ECDSA: cambia el tamaño de la firma
+    if (!in.seek(tmd + (kind == 0 ? 0x240 : kind == 1 ? 0x140 : 0x80) + 0x4C)) return {};
+    return QString::fromLatin1(in.read(8).toHex().toUpper());
+}
+
 int MainWindow::install_cia_files(const QStringList& files, QStringList& report) {
     int installed = 0;
+    installed_games_.clear();
+    installed_extras_ = 0;
     for (const QString& file : files) {
         QProgressDialog progress(T("Instalando ") + QFileInfo(file).fileName() + T("…\nPuede tardar un poco."), QString(), 0, 0, this);
         progress.setWindowTitle(T("Instalar .cia"));
@@ -513,7 +554,13 @@ int MainWindow::install_cia_files(const QStringList& files, QStringList& report)
         progress.close();
         QString result;
         switch (status) {
-        case 0: result = T("instalado"); ++installed; break;
+        case 0: {
+            ++installed;
+            const QString id = cia_title_id(file);
+            if (id.startsWith("00040000")) { installed_games_ << id; result = T("juego instalado"); }
+            else { ++installed_extras_; result = id.startsWith("0004000E") ? T("actualización instalada") : id.startsWith("0004008C") ? T("DLC instalado") : T("instalado"); }
+            break;
+        }
         case 1: case 2: result = T("no se pudo abrir el archivo"); break;
         case 5: result = T("está cifrado: solo se pueden instalar .cia descifrados"); break;
         case 4: result = T("no es un .cia válido"); break;
@@ -594,21 +641,43 @@ void MainWindow::open_textures_folder() {
 
 // ==================================================================== Partidas guardadas
 
+// Carpeta "data" con la partida de un juego de 3DS.
+static QString save_folder_3ds(const QString& saves, quint64 title_id) {
+    const QString zeros(32, '0');
+    return saves + "Azahar/sdmc/Nintendo 3DS/" + zeros + "/" + zeros + "/title/" +
+           hex_id(title_id >> 32, 8) + "/" + hex_id(title_id & 0xFFFFFFFFu, 8) + "/data";
+}
+
+QString MainWindow::library_save(const QString& path) {
+    QString saves = QString::fromStdString(session_.save_dir);
+    int idx = core_index(QDir::toNativeSeparators(path));
+    QString location;
+    if (idx >= 0 && cores_[idx].console == "3DS") {
+        quint64 id = rom_data(path).title_id;
+        if (!id) return {};
+        location = save_folder_3ds(saves, id);
+        // Los archivos de la partida están una carpeta más adentro.
+        if (QFileInfo::exists(location + "/00000001")) location += "/00000001";
+    } else {
+        location = saves + game_file_stem(path) +
+                   (opts_.player > 1 ? QString(" (jugador %1)").arg(opts_.player) : QString()) + ".sav";
+    }
+    return QFileInfo::exists(location) ? location : QString();
+}
+
 QString MainWindow::save_location() const {
     QString saves = QString::fromStdString(session_.save_dir);
     if (session_.core_name() == "melonDS")
-        return saves + QFileInfo(current_game_).completeBaseName() +
+        return saves + game_file_stem(current_game_) +
                (opts_.player > 1 ? QString(" (jugador %1)").arg(opts_.player) : QString()) + ".sav";
     RomInfo info;
     read_rom_info(session_.game_path(), info); // el juego cargado (descomprimido si venía en .zip)
     if (!info.title_id) return {};
-    const QString zeros(32, '0');
-    return saves + "Azahar/sdmc/Nintendo 3DS/" + zeros + "/" + zeros + "/title/" +
-           hex_id(info.title_id >> 32, 8) + "/" + hex_id(info.title_id & 0xFFFFFFFFu, 8) + "/data";
+    return save_folder_3ds(saves, info.title_id);
 }
 
 QString MainWindow::backups_dir() const {
-    QString name = QFileInfo(current_game_).completeBaseName();
+    QString name = game_file_stem(current_game_);
     name.replace(QRegularExpression("[<>:\"/\\\\|?*]"), "_");
     return base_dir_ + "respaldos/" + name + "/";
 }
@@ -714,7 +783,7 @@ void MainWindow::export_save() {
         QMessageBox::information(this, T("Exportar partida"), T("Este juego todavía no tiene partida guardada."));
         return;
     }
-    QString name = QFileInfo(current_game_).completeBaseName();
+    QString name = game_file_stem(current_game_);
     bool ok;
     if (QFileInfo(location).isDir()) {
         QString dir = QFileDialog::getExistingDirectory(this, T("Exportar partida a la carpeta…"), base_dir_);
@@ -753,11 +822,21 @@ void MainWindow::run_game_action(const QString& path, GameAction action) {
         else install_cia_from_library(native, core);
         break;
     }
-    case GameAction::OpenSaves:
+    case GameAction::OpenSaves: {
+        QString location = library_save(path);
+        if (location.isEmpty())
+            QMessageBox::information(this, "larpDs+", T("Este juego todavía no tiene partida guardada."));
+        else if (QFileInfo(location).isDir())
+            open_dir(location);
+        else // DS: la carpeta con su .sav ya señalado
+            QProcess::startDetached("explorer.exe", {"/select,", QDir::toNativeSeparators(location)});
+        break;
+    }
+    case GameAction::OpenAllSaves:
         open_dir(QString::fromStdString(session_.save_dir));
         break;
     case GameAction::OpenBackups: {
-        QString name = QFileInfo(native).completeBaseName();
+        QString name = game_file_stem(native);
         name.replace(QRegularExpression("[<>:\"/\\\\|?*]"), "_");
         open_dir(base_dir_ + "respaldos/" + name + "/");
         break;
@@ -775,6 +854,9 @@ void MainWindow::run_game_action(const QString& path, GameAction action) {
         QMessageBox::information(this, "larpDs+", T("ID copiado: ") + code);
         break;
     }
+    case GameAction::Uninstall:
+        uninstall_game(path);
+        break;
     case GameAction::Remove: {
         if (QMessageBox::question(this, T("Quitar de la biblioteca"),
                 T("El juego dejará de aparecer en la biblioteca. No se borra ningún archivo ni partida.\n\n¿Continuar?")) != QMessageBox::Yes)
@@ -837,6 +919,10 @@ void MainWindow::edit_game_properties(const QString& path, const CoreInfo& core)
     if (file != path) info.format += " (" + QFileInfo(path).suffix().toLower() + ")";
     info.size = QLocale().formattedDataSize(QFileInfo(path).size(), 1);
     info.path = path;
+    const GameVersions versions = game_versions(path, info.console == "DS");
+    info.version = versions.game.isEmpty() ? "-" : versions.game;
+    info.update = versions.update.isEmpty() ? QString(T("No instalada")) : versions.update;
+    info.dlc = versions.dlc.isEmpty() ? QString(T("No instalado")) : versions.dlc;
 
     const QString cheats_file = cheats_path(path);
     const QList<CheatEntry> cheats = read_cheat_file(cheats_file);
@@ -901,8 +987,8 @@ void MainWindow::edit_game_cheats(const QString& path, const CoreInfo& core) {
         QMessageBox::warning(this, T("Trucos"), T("No se pudo guardar el archivo de trucos:\n") + file);
 }
 
-void MainWindow::install_cia_from_library(const QString& path, const CoreInfo& core) {
-    QStringList files = choose_cia_files();
+void MainWindow::install_cia_from_library(const QString& path, const CoreInfo& core, QStringList files) {
+    if (files.isEmpty()) files = choose_cia_files();
     if (files.isEmpty()) return;
     std::string error;
     if (!session_.open_installer(core.path, effective_options(core.name, path), error)) {
@@ -912,11 +998,40 @@ void MainWindow::install_cia_from_library(const QString& path, const CoreInfo& c
     QStringList report;
     int installed = install_cia_files(files, report);
     session_.close_installer();
+    if (!installed_games_.isEmpty()) {
+        // Si se había quitado de la biblioteca, al instalarlo otra vez vuelve a salir.
+        const QStringList before = settings_.value("biblioteca/ocultos").toStringList();
+        QStringList hidden = before;
+        QString first;
+        for (const auto& g : scan_installed(session_.save_dir, cores_)) {
+            const QString app = QString::fromStdString(g.path);
+            if (!installed_games_.contains(QString::fromStdString(installed_id(g.path)))) continue;
+            hidden.removeAll(game_key(app));
+            if (first.isEmpty()) first = app;
+        }
+        if (hidden != before) settings_.setValue("biblioteca/ocultos", hidden);
+        refresh_library();
+        if (!first.isEmpty()) library_page_->select(first);
+    }
+    if (opts_.frames > 0) { std::printf("%s\n", report.join("\n").toUtf8().constData()); return; } // pruebas: sin ventanas
     if (installed > 0)
-        QMessageBox::information(this, T("Instalar .cia"),
-                                 report.join("\n") + T("\n\nSe usará la próxima vez que abras el juego."));
+        QMessageBox::information(this, T("Instalar .cia"), report.join("\n") +
+            (installed_games_.isEmpty() ? T("\n\nSe usará la próxima vez que abras el juego.") : T("\n\nYa está en la biblioteca.")));
     else
         QMessageBox::warning(this, T("Instalar .cia"), report.join("\n"));
+}
+
+// Borra el juego instalado (su carpeta "content"). La partida está al lado, en "data", y no se toca.
+void MainWindow::uninstall_game(const QString& path) {
+    if (installed_id(path.toStdString()).empty() || session_.active()) return;
+    if (QMessageBox::question(this, T("Desinstalar"),
+            QString(T("Se borrará «%1» de la memoria de la 3DS emulada (%2). No se puede deshacer: para volver a jugar habrá que instalar otra vez su .cia.\n\n"
+                      "Tu partida, tus trucos y el .cia original no se tocan.\n\n¿Desinstalar?"))
+                .arg(display_title(path), QLocale().formattedDataSize(QFileInfo(path).size(), 1))) != QMessageBox::Yes)
+        return;
+    if (!QFileInfo(path).dir().removeRecursively())
+        QMessageBox::warning(this, T("Desinstalar"), T("No se pudo borrar todo. Cierra otras ventanas de larpDs+ y prueba otra vez."));
+    refresh_library();
 }
 
 // Acceso directo que abre larpDs+ con ese juego.

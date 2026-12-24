@@ -2,7 +2,7 @@
 
 <h1 align="center">larpDs+</h1>
 
-<p align="center">One program to play <b>Nintendo DS</b> and <b>Nintendo 3DS</b> games on Windows.<br>
+<p align="center">One program to play <b>Nintendo DS</b> and <b>Nintendo 3DS</b> games on Windows and Android.<br>
 It uses <a href="https://melonds.kuribo64.net/">melonDS</a> for DS and <a href="https://azahar-emu.org/">Azahar</a> for 3DS.</p>
 
 <p align="center"><a href="README.md">Español</a> · <b>English</b></p>
@@ -22,17 +22,18 @@ copies of your own games and consoles.
 - **Compressed games**: .zip, .7z and .rar (and 3DS .zcci / .zcxi).
 - **Save states** in 10 slots, **rewind** (optional) and fast forward at the speed you choose (1.5x to 6x or unlimited).
 - **Controller** (XInput / SDL) with configurable buttons:
+  - on DS, the left stick also works as the D-pad (can be turned off in Controls);
   - the right stick moves a cursor over the touch screen;
   - **couch mode** (F10) to do everything with the controller.
 - **Screens**: several layouts, swapping, a separate window for the bottom screen and filters (LCD, TV…).
 - **3DS**:
   - OpenGL or Vulkan, upscaled resolution and stereoscopic 3D (anaglyph, side by side…);
-  - HD textures, installing updates and DLC (.cia) and amiibo;
+  - HD textures, installing games, updates and DLC (.cia) and amiibo;
   - gyroscope: with the controller's sensors or with right click and drag.
-  - **3DS rooms** (Multiplayer → Create room or Direct connection): the games' local wireless with other people, over a local network or the internet (compatible with Azahar's);
+  - **3DS rooms** (Multiplayer → Create room or Direct connection): the games' local wireless with other people, over a local network or the internet (compatible with Azahar's), with a public room browser (the list is maintained by people outside this project);
 - **DS**:
   - upscaled 3D (2x to 5x) with the melonDS OpenGL renderer;
-  - **local wireless**: open another window as player 2 (Multiplayer → Open another player) to play or trade between two saves;
+  - **local wireless**: open another window as player 2 (Multiplayer → Open another player) to play or trade between two saves, or play **with a phone or another PC on the same Wi-Fi** (Multiplayer → Play with a phone or another PC);
   - **internet** through fan-made servers (Multiplayer → DS Internet): trades, gifts and online play;
   - DSi mode, GBA slot (Pokémon, etc.) and microphone (real, or hold M to blow).
 - **Cheats**: Action Replay (DS) and Gateway (3DS).
@@ -48,6 +49,12 @@ copies of your own games and consoles.
 It is portable: saves and settings are kept in the same folder.
 
 Requirements: 64-bit Windows 10/11 and a graphics card with OpenGL 4.3 or Vulkan.
+
+### Android
+
+There is a separate phone app with the same engines: get `larpDs-android-X.Y.Z.apk` from
+[Releases](https://github.com/maxere86/MaxDs/releases) and install it. It needs 64-bit (arm64) Android 8 or later and,
+for 3DS, a powerful phone. It tells you when there is a new version. More in [`android/`](android/README.md) (Spanish).
 
 ## Building and translating
 

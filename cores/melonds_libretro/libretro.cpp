@@ -9,6 +9,7 @@
 
 #include "libretro.h"
 #include "melonds_state.h"
+#include "lan_mp.h"
 #include "local_mp.h"
 #include "internet.h"
 
@@ -41,6 +42,10 @@
 #include <random>
 #include <vector>
 
+#ifdef __ANDROID__
+#include <unistd.h>
+#endif
+
 using namespace melonDS;
 namespace fs = std::filesystem;
 
@@ -51,6 +56,15 @@ namespace {
 constexpr unsigned kScreenW = 256, kScreenH = 192;
 constexpr double kFps = 33513982.0 / (6.0 * 355.0 * 263.0); // ~59.8261, la frecuencia real de la DS
 constexpr double kSampleRate = 48000.0;
+
+// Android usa OpenGL ES (melonDS con el parche android/melonds-gles.patch, de melonDS Android).
+#ifdef __ANDROID__
+constexpr int kMaxScale = 8;
+#define SHADER_HEADER "#version 300 es\nprecision highp float;\n"
+#else
+constexpr int kMaxScale = 5;
+#define SHADER_HEADER "#version 150\n"
+#endif
 
 retro_environment_t env_cb;
 retro_video_refresh_t video_cb;
@@ -94,13 +108,13 @@ const char* get_variable(const char* key);
 retro_hw_render_callback hw_render{};
 bool gl_mode = false;            // se pidió la GPU al abrir el juego
 bool gl_ready = false;           // contexto listo y renderizador OpenGL puesto
-int res_scale = 1;               // escala pedida (1..5)
+int res_scale = 1;               // escala pedida (1..kMaxScale)
 GLRenderer* gl_renderer = nullptr;
 GLuint gl_program = 0, gl_vao = 0, gl_vbo = 0;
 
 int wanted_scale() {
     int s = std::atoi(get_variable("melonds_resolucion"));
-    return std::clamp(s, 1, 5);
+    return std::clamp(s, 1, kMaxScale);
 }
 int out_scale() { return gl_mode ? res_scale : 1; } // la imagen sale a esta escala
 
@@ -115,6 +129,20 @@ retro_game_geometry current_geometry() {
     g.aspect_ratio = float(a.w) / float(a.h);
     return g;
 }
+
+#ifndef __ANDROID__
+// Jugar por Wi-Fi con un móvil u otro PC: "crear<TAB>nombre<TAB>juego" o "unirse<TAB>dirección<TAB>nombre".
+// Se hace al abrir el juego, porque el número de jugador cambia la dirección de la consola.
+void connect_lan(const std::string& request) {
+    const size_t a = request.find('\t'), b = a == std::string::npos ? a : request.find('\t', a + 1);
+    if (b == std::string::npos) return;
+    const std::string kind = request.substr(0, a), first = request.substr(a + 1, b - a - 1), second = request.substr(b + 1);
+    if (kind == "crear") { Lan::create(0, first, second); return; }
+    if (!Lan::join(0, first, second)) return;
+    for (int i = 0; i < 200 && Lan::joining(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    if (Lan::joining()) Lan::leave(); // no contesta
+}
+#endif
 
 const char* get_variable(const char* key) {
     retro_variable var{key, nullptr};
@@ -330,13 +358,13 @@ void set_clock_to_now(NDS& nds) {
 // 2s líneas de separación, abajo la inferior), con los colores en orden BGR. Se dibujan con un
 // shader mínimo en su sitio del framebuffer del programa (origen abajo a la izquierda).
 
-const char* kPresentVS = R"(#version 150
+const char* kPresentVS = SHADER_HEADER R"(
 in vec2 aPos;
 in vec2 aUV;
 out vec2 vUV;
 void main() { vUV = aUV; gl_Position = vec4(aPos, 0.0, 1.0); }
 )";
-const char* kPresentFS = R"(#version 150
+const char* kPresentFS = SHADER_HEADER R"(
 uniform sampler2D uTex;
 in vec2 vUV;
 out vec4 oColor;
@@ -360,7 +388,9 @@ GLuint compile_program() {
     glAttachShader(prog, fs);
     glBindAttribLocation(prog, 0, "aPos");
     glBindAttribLocation(prog, 1, "aUV");
+#ifndef __ANDROID__ // en OpenGL ES la única salida ya es la 0
     glBindFragDataLocation(prog, 0, "oColor");
+#endif
     glLinkProgram(prog);
     glDeleteShader(vs);
     glDeleteShader(fs);
@@ -378,11 +408,13 @@ void gl_fallback_to_software() {
 
 void gl_context_reset() {
     gl_ready = false;
+#ifndef __ANDROID__ // allí las funciones vienen enlazadas (libGLESv3)
     if (!gladLoadGLLoader(reinterpret_cast<GLADloadproc>(hw_render.get_proc_address))) {
         log(RETRO_LOG_ERROR, "[melonDS] No se pudieron cargar las funciones de OpenGL%s\n", "");
         gl_fallback_to_software();
         return;
     }
+#endif
     auto renderer = GLRenderer::New();
     if (!renderer) {
         log(RETRO_LOG_ERROR, "[melonDS] El renderizador OpenGL no pudo iniciarse: se usa el normal%s\n", "");
@@ -558,6 +590,33 @@ RETRO_API void retro_get_system_av_info(retro_system_av_info* info) {
 
 RETRO_API void retro_set_controller_port_device(unsigned, unsigned) {}
 
+// Datos del dueño de la consola (variables ocultas; vacías, los de melonDS). Algunos juegos los usan.
+void set_user(Firmware::UserData& user) {
+    std::string nick = get_variable("maxds_apodo");
+    if (!nick.empty()) {
+        std::u16string name;
+        for (size_t i = 0; i < nick.size() && name.size() < 10;) { // UTF-8 a UTF-16 (sin emojis: la DS no los tiene)
+            unsigned char c = static_cast<unsigned char>(nick[i]);
+            size_t len = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+            if (i + len > nick.size()) break;
+            unsigned v = len == 1 ? c : c & (0xFF >> (len + 1));
+            for (size_t k = 1; k < len; ++k) v = (v << 6) | (static_cast<unsigned char>(nick[i + k]) & 0x3F);
+            if (len < 4) name += char16_t(v);
+            i += len;
+        }
+        std::memset(user.Nickname, 0, sizeof(user.Nickname));
+        std::copy(name.begin(), name.end(), user.Nickname);
+        user.NameLength = u16(name.size());
+    }
+    std::string color = get_variable("maxds_color"), birthday = get_variable("maxds_cumple"); // 0-15; "dia/mes"
+    if (!color.empty()) user.FavoriteColor = u8(std::clamp(std::atoi(color.c_str()), 0, 15));
+    int day = 0, month = 0;
+    if (std::sscanf(birthday.c_str(), "%d/%d", &day, &month) == 2 && day >= 1 && day <= 31 && month >= 1 && month <= 12) {
+        user.BirthdayDay = u8(day);
+        user.BirthdayMonth = u8(month);
+    }
+}
+
 // Ranura GBA (solo DS): el programa da la ROM de GBA en la variable oculta "maxds_gba_rom".
 // Su partida se guarda en <saves>/GBA/<nombre>.sav.
 void insert_gba_cart(bool is_dsi) {
@@ -569,6 +628,12 @@ void insert_gba_cart(bool is_dsi) {
     }
     std::string path = get_variable("maxds_gba_rom");
     if (path.empty()) return;
+    // En vez de un juego, un accesorio de los que se ponían ahí ("vibracion" o "memoria").
+    if (path == "vibracion" || path == "memoria") {
+        if (is_dsi) return;
+        g_melon.nds->SetGBACart(GBACart::LoadAddon(path == "memoria" ? GBAAddon_RAMExpansion : GBAAddon_RumblePak, &g_melon));
+        return;
+    }
     if (is_dsi) { show_message("La DSi no tiene ranura de GBA: el cartucho de GBA no se usa."); return; }
     fs::path rom_path = fs::u8path(path);
     std::vector<uint8_t> rom = read_file(rom_path);
@@ -615,7 +680,11 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
     res_scale = wanted_scale();
     if (res_scale > 1) {
         hw_render = retro_hw_render_callback{};
+#ifdef __ANDROID__
+        hw_render.context_type = RETRO_HW_CONTEXT_OPENGLES_VERSION;
+#else
         hw_render.context_type = RETRO_HW_CONTEXT_OPENGL_CORE;
+#endif
         hw_render.version_major = 3;
         hw_render.version_minor = 2;
         hw_render.bottom_left_origin = true;
@@ -633,10 +702,22 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
     fs::path rom_path = fs::u8path(game->path ? game->path : "juego.nds");
     g_melon.rom_name = rom_path.filename().u8string();
     // Multijugador local: cada ventana es un jugador (1..4) con su propia partida.
+#ifdef __ANDROID__
+    // Cada móvil es una consola: el número lo da la partida a la que se unió, y la partida guardada es la de siempre.
+    int player = std::max(LocalMP::player(), 1);
+    std::string suffix;
+#else
     int player = std::clamp(std::atoi(get_variable("maxds_jugador")), 1, LocalMP::kMaxPlayers);
     std::string suffix = player > 1 ? " (jugador " + std::to_string(player) + ")" : "";
+#endif
     g_melon.save_path = (fs::u8path(g_melon.save_dir) / rom_path.stem()).u8string() + suffix + ".sav";
-    if (LocalMP::init(player)) log(RETRO_LOG_INFO, "[melonDS] Inalámbrico local: jugador %s\n", std::to_string(player).c_str());
+#ifndef __ANDROID__
+    connect_lan(get_variable("maxds_lan"));
+#endif
+    if (LocalMP::init(player)) {
+        player = std::max(LocalMP::player(), 1); // por Wi-Fi, el número lo da la partida
+        log(RETRO_LOG_INFO, "[melonDS] Inalámbrico local: jugador %s\n", std::to_string(player).c_str());
+    }
 
     // ---- BIOS y firmware
     NDSArgs args{};
@@ -665,6 +746,7 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
         for (int i = 0; i < 2; ++i) { // los dos bloques de ajustes de usuario
             auto& user = generated.GetUserData()[i];
             user.Settings = static_cast<u16>((user.Settings & ~u16(Firmware::Reserved)) | language);
+            set_user(user);
             user.UpdateChecksum();
         }
         args.Firmware = std::move(generated);
@@ -686,7 +768,19 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
     const bool generated = args.Firmware.GetHeader().Identifier == GENERATED_FIRMWARE_IDENTIFIER;
     const bool want_dsi = std::string(get_variable("melonds_consola")).rfind("DSi", 0) == 0;
     if (!dns.empty() && !want_dsi) setup_internet(args.Firmware, !generated, 0, player, dns);
+#ifdef JIT_ENABLED
+    // Android: el recompilador (JIT) hace falta para ir a velocidad completa en un móvil.
+    // "maxds_jit" = no lo apaga (modo compatible, más lento).
+    if (std::string(get_variable("maxds_jit")) == "no") {
+        args.JIT = std::nullopt;
+    } else {
+        JITArgs jit{};
+        jit.FastMemory = sysconf(_SC_PAGESIZE) == 4096; // melonDS supone páginas de 4 KB
+        args.JIT = jit;
+    }
+#else
     args.JIT = std::nullopt; // compilado sin JIT (Visual Studio)
+#endif
     args.OutputSampleRate = kSampleRate;
     args.Interpolation = AudioInterpolation::Cubic;
 
@@ -717,6 +811,8 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
     // ---- Consola
     g_melon.stopped = false;
     open_microphone();
+    retro_rumble_interface rumble{};
+    g_melon.rumble = env_cb(RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE, &rumble) ? rumble.set_rumble_state : nullptr;
     std::string console = get_variable("melonds_consola");
     std::optional<DSiArgs> dsi_args;
     if (console.rfind("DSi", 0) == 0) {
@@ -738,6 +834,10 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
     g_melon.nds->SetNDSCart(std::move(cart));
     insert_gba_cart(dsi_args.has_value());
     g_melon.nds->Reset();
+#ifdef __ANDROID__
+    // El 3D en su propio hilo: los móviles tienen muchos núcleos, pero más lentos que los de un PC.
+    static_cast<SoftRenderer&>(g_melon.nds->GPU.GetRenderer3D()).SetThreaded(true, g_melon.nds->GPU);
+#endif
     set_clock_to_now(*g_melon.nds);
     if (g_melon.nds->NeedsDirectBoot()) g_melon.nds->SetupDirectBoot(g_melon.rom_name);
     g_melon.nds->Start();
@@ -757,6 +857,34 @@ RETRO_API void retro_unload_game(void) {
     close_microphone();
 }
 
+#ifndef __ANDROID__
+// Para el programa: el estado de la partida por Wi-Fi (Lan::status) y salir de ella sin cerrar el juego.
+extern "C" RETRO_API int maxds_lan_poll(char* out, int size) {
+    const std::string s = Lan::status();
+    if (!out || size <= int(s.size())) return 0;
+    std::memcpy(out, s.c_str(), s.size() + 1);
+    return int(s.size());
+}
+extern "C" RETRO_API void maxds_lan_leave(void) { Lan::leave(); }
+#endif
+
+// Escribe ya la partida pendiente (Android puede cerrar el programa en cuanto pasa a segundo plano).
+extern "C" RETRO_API void maxds_flush_save(void) { melon_flush_save(true); }
+
+// Memoria tal como la numera RetroAchievements: 0 = RAM principal, 0x1000000 = DTCM.
+extern "C" RETRO_API uint32_t maxds_read_memory(uint32_t address, uint8_t* out, uint32_t count) {
+    NDS* nds = g_melon.nds.get();
+    if (!nds) return 0;
+    const bool dtcm = address >= 0x1000000;
+    const u8* memory = dtcm ? nds->ARM9.DTCM : nds->MainRAM;
+    const u32 size = dtcm ? DTCMPhysicalSize : nds->MainRAMMask + 1;
+    if (dtcm) address -= 0x1000000;
+    if (address >= size) return 0;
+    count = std::min(count, size - address);
+    std::memcpy(out, memory + address, count);
+    return count;
+}
+
 RETRO_API void retro_reset(void) {
     if (!g_melon.nds) return;
     melon_flush_save(true);
@@ -770,6 +898,7 @@ RETRO_API void retro_run(void) {
     NDS* nds = g_melon.nds.get();
     input_poll_cb();
     if (!nds) return;
+    LocalMP::new_frame();
 
     // Botones
     u32 mask = 0xFFF;

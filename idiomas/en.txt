@@ -105,6 +105,8 @@ Stick (3DS)	Circle Pad (3DS)
 C-Stick y cursor táctil	C-Stick and touch pointer
 Otros	Other
 Tocar con el cursor	Touch with the pointer
+En DS, usarlo como cruceta	On DS, use it as the D-pad
+La DS no tiene stick. Así mueves al personaje con el stick o con la cruceta, sin asignar nada.	The DS has no stick. This lets you move with either the stick or the D-pad, with nothing to assign.
 Asignar todo el teclado	Map all keys
 Asignar todo el mando	Map all pad buttons
 Borrar todo	Clear all
@@ -342,9 +344,10 @@ Elegir otra carpeta…	Choose another folder…
 ▶  Jugar	▶  Play
 Ajustes de este juego…	Settings for this game…
 Trucos…	Cheats…
+Abrir la partida guardada	Open save location
 Abrir carpeta	Open folder
 Del juego	Game folder
-De las partidas	Saves
+De todas las partidas	All saves
 De las copias de seguridad	Backups
 Actualizaciones y DLC	Updates and DLC
 Instalar .cia…	Install .cia…
@@ -713,3 +716,72 @@ Vulkan no está instalado (falta vulkan-1.dll; actualiza el controlador de la ta
 el controlador solo tiene Vulkan 1.0	the driver only has Vulkan 1.0
 el núcleo no pudo crear el dispositivo Vulkan	the core could not create the Vulkan device
 no hay memoria de vídeo compatible	there is no compatible video memory
+Jugar con un &móvil u otro PC (misma Wi-Fi)…	Play with a &phone or another PC (same Wi-Fi)…
+Salir de la partida por &Wi-Fi	Leave the &Wi-Fi game
+Jugar con un móvil u otro PC (DS)	Play with a phone or another PC (DS)
+Los dos aparatos tienen que estar en la misma red Wi-Fi. Uno crea la partida y los demás se unen. En el móvil está en: dejar pulsado el juego → «Jugar con móviles o PC cercanos».\n\nEl juego se encenderá de nuevo: guarda antes dentro del juego.	Both devices must be on the same Wi-Fi network. One creates the game and the others join. On the phone: press and hold the game → “Play with nearby phones or PCs”.\n\nThe game will be switched on again: save inside the game first.
+Unirse a una partida	Join a game
+Buscando partidas…	Looking for games…
+Unirse a la elegida	Join the selected one
+Unirse	Join
+O escribe su dirección:	Or type its address:
+Crear una partida	Create a game
+Crear partida	Create game
+Los demás la verán en su lista. Si no, que escriban la dirección de este PC: %1\nSi Windows pregunta por el firewall, permite el acceso.	The others will see it in their list. If not, they can type this PC's address: %1\nIf Windows asks about the firewall, allow access.
+Esa dirección no es válida. Ejemplo: 192.168.1.20	That address is not valid. Example: 192.168.1.20
+¿Con qué juego vas a jugar?	Which game are you going to play?
+No se pudo crear la partida: puede que ya haya otra abierta en este PC.	The game could not be created: there may already be another one open on this PC.
+Esa partida no contesta o ya está llena. Comprueba que los dos estáis en la misma red Wi-Fi.	That game is not answering or is already full. Check that you are both on the same Wi-Fi network.
+Partida creada. Cuando se unan los demás, entrad en el modo inalámbrico del juego.	Game created. Once the others join, enter the game's wireless mode.
+Se perdió la conexión con la partida	The connection to the game was lost
+Has salido de la partida por Wi-Fi	You have left the Wi-Fi game
+Conectado con %1. Entrad en el modo inalámbrico del juego.	Connected to %1. Enter the game's wireless mode.
+%1 se ha ido	%1 has left
+Salas públicas de 3DS	Public 3DS rooms
+Buscar por juego o nombre (por ejemplo, Mario Kart)	Search by game or name (for example, Mario Kart)
+Sin contraseña	No password
+Con gente dentro	With people inside
+Sala	Room
+Juego	Game
+Jugadores	Players
+Contraseña	Password
+Esta lista la mantiene gente ajena a larpDs+ y a Azahar. Al entrar en una sala, quien la creó puede ver tu IP: no compartas datos personales.	This list is maintained by people unrelated to larpDs+ and Azahar. When you join a room, its creator can see your IP: do not share personal data.
+Cambiar servidor…	Change server…
+Buscando salas…	Looking for rooms…
+No se pudo leer la lista: el servidor no contesta. Prueba más tarde, o entra con la dirección de la sala.	The list could not be read: the server is not answering. Try later, or join with the room's address.
+(llena)	(full)
+%1 salas, %2 personas dentro	%1 rooms, %2 people inside
+Servidor de la lista	List server
+Dirección del servicio que da la lista (vacía = la de siempre):	Address of the service that provides the list (empty = the default):
+Esa dirección no es válida. Tiene que empezar por http:// o https://	That address is not valid. It must start with http:// or https://
+Buscar salas públicas…	Browse public rooms…
+&Buscar salas públicas…	&Browse public rooms…
+Pide la dirección a quien creó la sala o elige una pública. Tú no tienes que abrir ningún puerto.	Ask the room's creator for the address or choose a public one. You do not have to open any port.
+«%1» pide contraseña: escríbela y pulsa Entrar.	“%1” asks for a password: type it and press Join.
+Sala elegida: %1. Abre el juego de 3DS, vuelve aquí y pulsa Entrar.	Chosen room: %1. Open the 3DS game, come back here and press Join.
+&Instalar .cia (juego, actualización o DLC)…	&Install .cia (game, update or DLC)…
+Instalar juegos, actualizaciones o DLC	Install games, updates or DLC
+Falta el núcleo de 3DS en la carpeta cores.	The 3DS core is missing from the cores folder.
+\n\nLo encontrarás en la biblioteca.	\n\nYou will find it in the library.
+juego instalado	game installed
+actualización instalada	update installed
+DLC instalado	DLC installed
+\n\nYa está en la biblioteca.	\n\nIt is now in the library.
+Desinstalar	Uninstall
+Desinstalar…	Uninstall…
+Se borrará «%1» de la memoria de la 3DS emulada (%2). No se puede deshacer: para volver a jugar habrá que instalar otra vez su .cia.\n\nTu partida, tus trucos y el .cia original no se tocan.\n\n¿Desinstalar?	“%1” will be deleted from the emulated 3DS memory (%2). This cannot be undone: to play again you will have to install its .cia again.\n\nYour save, your cheats and the original .cia are not touched.\n\nUninstall?
+No se pudo borrar todo. Cierra otras ventanas de larpDs+ y prueba otra vez.	Not everything could be deleted. Close other larpDs+ windows and try again.
+Instalar juegos, actualizaciones y DLC	Install games, updates and DLC
+Instalado	Installed
+&Detener y volver al menú	S&top and return to the menu
+El juego se ha cerrado	The game has closed
+original	original
+%1.x (no trae el número exacto)	%1.x (exact number not included)
+%1 de %2 paquetes	%1 of %2 packs
+Actualizado a %1	Updated to %1
+Versión %1	Version %1
+con DLC	with DLC
+No instalada	Not installed
+No instalado	Not installed
+Versión	Version
+Actualización	Update

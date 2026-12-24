@@ -202,7 +202,15 @@ QWidget* ConfigDialog::build_controls_page() {
         cells->setColumnStretch(0, 1);
         cells->setColumnStretch(1, 1);
         column->addLayout(cells);
-        if (g.cells[0].control == CtlStickUp) dead_left_ = build_dead_zone(column, &AppConfig::dead_left);
+        if (g.cells[0].control == CtlStickUp) {
+            dead_left_ = build_dead_zone(column, &AppConfig::dead_left);
+            auto* dpad = new QCheckBox(T("En DS, usarlo como cruceta"), box);
+            dpad->setFocusPolicy(Qt::TabFocus);
+            dpad->setToolTip(T("La DS no tiene stick. Así mueves al personaje con el stick o con la cruceta, sin asignar nada."));
+            dpad->setChecked(cfg_.ds_stick_dpad);
+            connect(dpad, &QCheckBox::toggled, this, [this](bool on) { cfg_.ds_stick_dpad = on; });
+            column->addWidget(dpad);
+        }
         if (g.cells[0].control == CtlCUp) dead_right_ = build_dead_zone(column, &AppConfig::dead_right);
         column->addStretch(1);
         grid->addWidget(box, n / 3, n % 3);

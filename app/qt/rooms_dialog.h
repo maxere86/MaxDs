@@ -36,13 +36,16 @@ public:
     // Separa "dirección" o "dirección:puerto". false si no es válida.
     static bool parse_address(const QString& text, QString& host, int& port);
 
+    static QStringList local_addresses(); // las de este PC en su red
+
     enum Page { Create, Join };
     void set_page(Page page); // qué se ofrece fuera de una sala
 
     RoomsDialog(QSettings& settings, QWidget* parent = nullptr);
+    void browse(); // elegir en la lista de salas públicas
     void update_status(const RoomStatus& status, bool game_ready);
 
-    // Pruebas: rellena los campos y pulsa el botón. Solo números = crear en ese puerto; si no, entrar.
+    // Pruebas: rellena los campos y pulsa el botón. Solo números = crear en ese puerto; "lista" = salas públicas; si no, entrar.
     void test_start(const QString& target);
 
     std::function<bool(const QString& nick, const QString& name, int port, const QString& password, int slots_total)> host;

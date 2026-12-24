@@ -4,6 +4,7 @@
 #include <QActionGroup>
 #include <QDateTime>
 #include <QElapsedTimer>
+#include <QFileInfo>
 #include <QHash>
 #include <QImage>
 #include <QMainWindow>
@@ -18,6 +19,11 @@
 #include "emu_session.h"
 #include "library.h"
 #include "rewind.h"
+
+// Como QFileInfo::completeBaseName, pero distinto para cada juego instalado desde un .cia.
+inline QString game_file_stem(const QString& path) {
+    return installed_id(path.toStdString()).empty() ? QFileInfo(path).completeBaseName() : QString::fromStdString(game_stem(path.toStdString()));
+}
 
 struct RomInfo;
 class DiscordPresence;
@@ -35,7 +41,9 @@ struct LaunchOptions {
     QString folder;               // carpeta de juegos
     QString screenshot;           // pruebas: captura al terminar cada juego
     QStringList test_options; // pruebas: "clave=valor" aplicadas a mitad de la partida
+    QString test_lan;             // pruebas: jugar en DS por Wi-Fi: "crear" o la dirección de la partida
     QString test_room;            // pruebas: crear ("24872") o entrar ("127.0.0.1:24872") en una sala
+    bool list_saves = false;      // pruebas: escribir dónde está la partida de cada juego de la biblioteca y salir
     QString properties_capture;   // pruebas: capturar cada pestaña de Propiedades del primer juego y salir
     QString config_capture;       // pruebas: capturar cada pestaña de Configuración y salir
     int filter = -1;              // pruebas: filtro de imagen (sin guardarlo)
@@ -44,6 +52,7 @@ struct LaunchOptions {
     QString gba;                  // pruebas: juego de GBA en la ranura (sin guardarlo)
     bool blow = false;            // pruebas: soplar al micrófono todo el rato
     QString test_cia, test_amiibo; // pruebas: instalar / poner a mitad de partida
+    bool test_stop = false;       // pruebas: "Detener y volver al menú" a mitad de partida
     bool test_backup = false;     // pruebas: copia de la partida a mitad de partida
     bool couch = false;           // pruebas: modo sofá (sin guardarlo)
     QString dns;                       // --dns IP: internet de DS con ese servidor, sin guardarlo (pruebas)
@@ -57,6 +66,7 @@ struct LaunchOptions {
     int player = 1;               // multijugador local de DS: número de esta ventana (1..4)
     long frames = -1;             // pruebas: fotogramas por juego
     long save_at = -1, load_at = -1;
+    long press_b_at = -1;         // pruebas: pulsar B (tecla Z) en el fotograma N
     long rewind_at = -1;          // pruebas: rebobinar en el fotograma N...
     int rewind_ticks = 60;        // ...durante tantos fotogramas
 };
@@ -108,6 +118,16 @@ private:
     QStringList cover_queue_;
     // Multijugador local de DS (main_window_multi.cpp)
     void open_player_window();
+    QString choose_ds_game(const QString& title);
+    // DS por Wi-Fi con móviles u otros PC (main_window_multi.cpp)
+    void open_lan();
+    void start_lan_watch();       // tras abrir el juego: ¿se pudo entrar?
+    void poll_lan();
+    QString lan_request_;         // lo que se le pide al núcleo la próxima vez que abra un juego
+    bool lan_on_ = false;
+    QStringList lan_players_;     // los demás
+    QTimer lan_timer_;
+    QAction* act_lan_leave_ = nullptr;
     void claim_player_number();
     QString player_prefix() const; // "Jugador 2 · " en las ventanas de los demás jugadores
     void* player_mutex_ = nullptr;
@@ -126,8 +146,12 @@ private:
         QImage icon;
         quint64 title_id = 0; // solo 3DS
         QString code;    // código del juego, para la portada automática
+        int version = -1, version_major = -1; // las de RomInfo
     };
     const RomCache& rom_data(const QString& path);
+    struct GameVersions { QString game, update, dlc, summary; }; // summary: para la biblioteca, en corto
+    GameVersions game_versions(const QString& path, bool ds);
+    QString library_save(const QString& path); // partida de un juego sin abrirlo ("" si todavía no tiene)
     // Juegos comprimidos (main_window_archive.cpp)
     int core_index(const QString& path);                  // también mira dentro de .zip/.7z/.rar
     QString prepare_archive(const QString& archive, QString& error); // ruta del juego ya descomprimido
@@ -194,21 +218,24 @@ private:
     // Salas de 3DS
     void open_rooms(int page); // RoomsDialog::Page
     void poll_room();
-    bool in_room() const { return room_state_ != 0; }
+    bool in_room() const { return room_state_ != 0 || lan_on_; } // conectado con otros
     class RoomsDialog* rooms_ = nullptr;
     QTimer room_timer_;
     int room_state_ = 0; // RoomStatus::State
-    QAction *act_room_create_ = nullptr, *act_room_join_ = nullptr, *act_room_show_ = nullptr, *act_room_leave_ = nullptr;
+    QAction *act_room_create_ = nullptr, *act_room_join_ = nullptr, *act_room_browse_ = nullptr, *act_room_show_ = nullptr, *act_room_leave_ = nullptr;
     void sync_room_menu();
     void install_cia();
     QStringList choose_cia_files();
     int install_cia_files(const QStringList& files, QStringList& report); // cuántos se instalaron
+    QStringList installed_games_;              // de la última instalación: números de los juegos (no actualizaciones ni DLC)
+    int installed_extras_ = 0;                 // y cuántas actualizaciones o DLC
     void run_game_action(const QString& path, GameAction action);
     // Desde la biblioteca, sin abrir el juego:
     void edit_game_settings(const QString& path, const CoreInfo& core);
     void edit_game_properties(const QString& path, const CoreInfo& core);
     void edit_game_cheats(const QString& path, const CoreInfo& core);
-    void install_cia_from_library(const QString& path, const CoreInfo& core);
+    void install_cia_from_library(const QString& path, const CoreInfo& core, QStringList files = {}); // path vacío = desde el menú Sistema
+    void uninstall_game(const QString& path);
     void create_shortcut(const QString& game);
     void insert_amiibo();
     void set_stereo(const QString& mode);
@@ -305,7 +332,7 @@ private:
     QMenu* recent_menu_ = nullptr;
     QMenu* save_menu_ = nullptr;
     QMenu* load_menu_ = nullptr;
-    QAction *act_close_ = nullptr, *act_reload_ = nullptr, *act_pause_ = nullptr, *act_reset_ = nullptr, *act_fast_ = nullptr;
+    QAction *act_close_ = nullptr, *act_reload_ = nullptr, *act_pause_ = nullptr, *act_reset_ = nullptr, *act_stop_ = nullptr, *act_fast_ = nullptr;
     QAction *act_save_ = nullptr, *act_load_ = nullptr, *act_fullscreen_ = nullptr, *act_swap_ = nullptr;
     QAction *act_core_options_ = nullptr;
     QActionGroup* filter_group_ = nullptr;

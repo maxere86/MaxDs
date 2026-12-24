@@ -11,6 +11,7 @@
 param(
     [Parameter(Mandatory)] [string] $Build,
     [Parameter(Mandatory)] [string] $Notas,      # archivo .md con la lista de cambios
+    [string] $Apk = "",                          # app de Android, si también hay versión nueva: larpDs-android-X.Y.Z.apk
     [string] $FuentesMelonDS = ""                # para copiar el texto de la licencia GPLv3
 )
 $ErrorActionPreference = 'Stop'
@@ -30,6 +31,8 @@ foreach ($core in 'melonds_libretro.dll', 'azahar_libretro.dll') {
     if (-not (Test-Path (Join-Path $Build "cores\$core"))) { throw "Falta cores\$core en $Build" }
 }
 if (-not (Test-Path $Notas)) { throw "No existe el archivo de notas $Notas" }
+# La app busca las versiones nuevas por el nombre del archivo.
+if ($Apk -and -not ((Test-Path $Apk) -and (Split-Path $Apk -Leaf) -match '^larpDs-android-\d+\.\d+\.\d+\.apk$')) { throw "El APK no existe o no se llama larpDs-android-X.Y.Z.apk: $Apk" }
 if (git -C $raiz status --porcelain) { throw 'Hay cambios sin commit: haz commit antes de publicar.' }
 if (git -C $raiz tag --list $tag) { throw "La etiqueta $tag ya existe: sube la versión en CMakeLists.txt." }
 & $gh auth status *> $null
@@ -52,7 +55,8 @@ if ($LASTEXITCODE) { throw 'git push falló' }
 git -C $raiz tag -a $tag -m "larpDs+ $version"
 git -C $raiz push origin $tag
 if ($LASTEXITCODE) { throw 'no se pudo subir la etiqueta' }
-& $gh release create $tag $zip --repo maxere86/MaxDs --title "larpDs+ $version" --notes-file $Notas --latest
+$archivos = @($zip) + @($Apk | Where-Object { $_ })
+& $gh release create $tag $archivos --repo maxere86/MaxDs --title "larpDs+ $version" --notes-file $Notas --latest
 if ($LASTEXITCODE) { throw 'gh release create falló' }
 Remove-Item $tmp -Recurse -Force
 Write-Host "Publicada larpDs+ $version : https://github.com/maxere86/MaxDs/releases/tag/$tag"

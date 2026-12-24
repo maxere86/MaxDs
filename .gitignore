@@ -35,3 +35,8 @@ system/
 # Ajustes personales
 MaxDs.ini
 emulador.ini
+
+# Android
+android/local.properties
+android/.gradle/
+android/.kotlin/

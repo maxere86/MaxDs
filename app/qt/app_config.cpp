@@ -112,6 +112,7 @@ void AppConfig::load(QSettings& s) {
     load_map(s, "mando/", pad, PadCode::kNone);
     dead_left = std::clamp(s.value("mando/zona_stick", 0).toInt(), 0, 50);
     dead_right = std::clamp(s.value("mando/zona_c", 0).toInt(), 0, 50);
+    ds_stick_dpad = s.value("mando/stick_cruceta_ds", true).toBool();
     const int count = s.beginReadArray("perfiles_controles");
     for (int n = 0; n < count; ++n) {
         s.setArrayIndex(n);
@@ -158,6 +159,7 @@ void AppConfig::save(QSettings& s) const {
     save_map(s, "mando/", pad);
     s.setValue("mando/zona_stick", dead_left);
     s.setValue("mando/zona_c", dead_right);
+    s.setValue("mando/stick_cruceta_ds", ds_stick_dpad);
     s.remove("perfiles_controles");
     s.beginWriteArray("perfiles_controles", int(profiles.size()));
     for (int n = 0; n < int(profiles.size()); ++n) {

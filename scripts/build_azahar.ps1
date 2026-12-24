@@ -2,6 +2,8 @@
 #
 # Uso:
 #   .\scripts\build_azahar.ps1 -WorkDir C:\dev\azahar -OutDir .\build\bin\cores
+# Para la app de Android (con el NDK, sin Visual Studio): arm64-v8a los móviles, x86_64 el simulado
+#   .\scripts\build_azahar.ps1 -WorkDir C:\dev\azahar -OutDir .\build\android\azahar -Android arm64-v8a
 #
 # WorkDir debe ser una ruta CORTA (git falla con rutas muy largas).
 # Requisitos: Git, CMake, Python 3 (para los shaders de Vulkan), Visual Studio 2022 con
@@ -11,7 +13,9 @@ param(
     [Parameter(Mandatory)] [string] $WorkDir,
     [Parameter(Mandatory)] [string] $OutDir,
     # Versión de Azahar probada con larpDs+ (commit del 17/12/2026). Admite también una rama o etiqueta.
-    [string] $Ref = "9103e90217ea1ca7252dd03e2cc73d366fe0c91f"
+    [string] $Ref = "9103e90217ea1ca7252dd03e2cc73d366fe0c91f",
+    [ValidateSet("", "arm64-v8a", "x86_64")] [string] $Android = "",
+    [string] $Sdk = $(if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "$HOME\Android\sdk" })
 )
 $ErrorActionPreference = "Stop"
 $src   = Join-Path $WorkDir "src"
@@ -79,6 +83,30 @@ if (-not $code.Contains("==== larpDs+: funciones extra de Azahar ====")) {
     $code = $code.Replace("    delete emu_instance;`n", "    maxds_network_shutdown();`n    delete emu_instance;`n")
     if ([regex]::Matches($code, "maxds_network_(init|shutdown)\(\);").Count -ne 4) { throw "no se pudieron añadir las salas a Azahar" }
     [IO.File]::WriteAllText($lr, $code.TrimEnd() + "`n`n" + $extras, (New-Object Text.UTF8Encoding $false))
+}
+
+if ($Android) {
+    # Arreglos solo para Android: compilar con versiones nuevas y no ir a 1 imagen por segundo con ANGLE.
+    $err = [IO.File]::ReadAllText((Join-Path $src "src\common\error.cpp"))
+    if (-not $err.Contains("__ANDROID_API__ >= 23")) {
+        git -C $src apply --ignore-whitespace (Resolve-Path (Join-Path $PSScriptRoot "..\cores\azahar_extras\android.patch"))
+        if ($LASTEXITCODE) { throw "no se pudo aplicar android.patch" }
+    }
+    $build = Join-Path $WorkDir $(if ($Android -eq "x86_64") { "x64" } else { "a64" })
+    $sdkPath = $Sdk.Replace("\", "/")
+    $bin = "$sdkPath/cmake/3.31.6/bin"
+    & "$bin/cmake.exe" -G Ninja "-DCMAKE_MAKE_PROGRAM=$bin/ninja.exe" -S $src -B $build `
+        "-DCMAKE_TOOLCHAIN_FILE=$sdkPath/ndk/28.2.13676358/build/cmake/android.toolchain.cmake" "-DANDROID_ABI=$Android" `
+        -DANDROID_PLATFORM=android-26 "-DANDROID_STL=c++_static" -DCMAKE_BUILD_TYPE=Release `
+        -DENABLE_LIBRETRO=ON -DENABLE_OPENGL=ON -DENABLE_VULKAN=ON -DENABLE_LTO=OFF -DENABLE_TESTS=OFF
+    if ($LASTEXITCODE) { throw "la configuración de CMake falló" }
+    & "$bin/cmake.exe" --build $build --target citra_libretro
+    if ($LASTEXITCODE) { throw "la compilación falló" }
+    New-Item -ItemType Directory -Force (Join-Path $OutDir $Android) | Out-Null
+    # Gradle quita los símbolos al hacer el APK y busca las bibliotecas por "lib*.so".
+    Copy-Item (Join-Path $build "bin\Release\azahar_libretro.so") (Join-Path $OutDir "$Android\libazahar_libretro.so") -Force
+    Write-Host "Listo: $(Join-Path $OutDir "$Android\libazahar_libretro.so")"
+    exit 0
 }
 
 # 2. Configurar: versión libretro con OpenGL y Vulkan, sin LTO ni tests

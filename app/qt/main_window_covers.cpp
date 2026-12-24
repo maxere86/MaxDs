@@ -126,7 +126,7 @@ void MainWindow::next_auto_cover() {
             QDir().mkpath(covers_dir());
             // Si mientras tanto el usuario puso una a mano, se respeta la suya.
             if (cover_path(path).isEmpty() &&
-                img.save(covers_dir() + QDir::separator() + QFileInfo(path).completeBaseName() + ".jpg", "JPG", 90)) {
+                img.save(covers_dir() + QDir::separator() + game_file_stem(path) + ".jpg", "JPG", 90)) {
                 ++covers_downloaded_;
                 settings_.setValue(game_key(path) + "/portada_url", reply->url().toString()); // para Discord
                 std::printf("Portada descargada: %s\n", qPrintable(reply->url().toString()));

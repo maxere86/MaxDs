@@ -166,6 +166,18 @@ bool MainWindow::init(QString& error) {
         });
         return true;
     }
+    if (opts_.list_saves) {
+        for (const auto& g : games_) {
+            QString path = QString::fromStdString(g.path);
+            std::printf("%s => %s\n", QFileInfo(path).fileName().toUtf8().constData(), library_save(path).toUtf8().constData());
+            const GameVersions v = game_versions(path, g.core >= 0 && cores_[g.core].console == "DS");
+            std::printf("   juego [%s] actualizacion [%s] dlc [%s] biblioteca [%s]\n", v.game.toUtf8().constData(),
+                        v.update.toUtf8().constData(), v.dlc.toUtf8().constData(), v.summary.toUtf8().constData());
+        }
+        std::fflush(stdout);
+        QTimer::singleShot(0, this, &QWidget::close);
+        return true;
+    }
     if (!opts_.properties_capture.isEmpty() && !opts_.games.isEmpty()) {
         QTimer::singleShot(300, this, [this] {
             run_game_action(opts_.games.front(), GameAction::Settings);
@@ -183,6 +195,8 @@ bool MainWindow::init(QString& error) {
     else library_timer_.start(16);
     if (opts_.frames > 0 && !session_.active() && opts_.games.isEmpty()) {
         // Prueba de la biblioteca: captura tras unos instantes.
+        if (const int idx = core_for_file(cores_, "x.app"); !opts_.test_cia.isEmpty() && idx >= 0)
+            install_cia_from_library(QString(), cores_[idx], {opts_.test_cia});
         QTimer::singleShot(500, this, [this] {
             if (!opts_.screenshot.isEmpty()) {
                 bool ok = grab().save(opts_.screenshot);
@@ -274,6 +288,7 @@ void MainWindow::build_menus() {
     act_pause_ = add_action(system, T("&Pausa"), QKeySequence("Ctrl+P"), &MainWindow::toggle_pause);
     act_pause_->setCheckable(true);
     act_reset_ = add_action(system, T("&Reiniciar"), QKeySequence("F1"), &MainWindow::reset_game);
+    act_stop_ = add_action(system, T("&Detener y volver al menú"), {}, &MainWindow::back_to_library);
     system->addSeparator();
     act_fast_ = system->addAction(T("&Avance rápido (o mantén Tab)"));
     act_fast_->setCheckable(true);
@@ -461,6 +476,8 @@ const MainWindow::RomCache& MainWindow::rom_data(const QString& path) {
     if (Archive::is_archive(path)) read_archive_info(path, info);
     else read_rom_info(path.toStdString(), info);
     e.title_id = info.title_id;
+    e.version = info.version;
+    e.version_major = info.version_major;
     if (!info.title.empty() || !info.game_code.empty()) {
         e.title = QString::fromStdString(info.title);
         e.subtitle = QString::fromStdString(info.subtitle);
@@ -476,7 +493,7 @@ const MainWindow::RomCache& MainWindow::rom_data(const QString& path) {
 QString MainWindow::covers_dir() const { return base_dir_ + "portadas"; }
 
 QString MainWindow::cheats_path(const QString& game) const {
-    return base_dir_ + "trucos/" + QFileInfo(game).completeBaseName() + ".txt";
+    return base_dir_ + "trucos/" + game_file_stem(game) + ".txt";
 }
 
 void MainWindow::apply_cheats() {
@@ -517,7 +534,7 @@ void MainWindow::open_cheats() {
 }
 
 QString MainWindow::cover_path(const QString& game) const {
-    QString stem = QFileInfo(game).completeBaseName();
+    QString stem = game_file_stem(game);
     for (const char* ext : {".png", ".jpg", ".jpeg"}) {
         QString p = covers_dir() + QDir::separator() + stem + ext;
         if (QFileInfo::exists(p)) return p;
@@ -526,7 +543,8 @@ QString MainWindow::cover_path(const QString& game) const {
 }
 
 QString MainWindow::game_key(const QString& path) {
-    QByteArray norm = QFileInfo(path).absoluteFilePath().toLower().toUtf8();
+    const std::string id = installed_id(path.toStdString()); // instalado desde un .cia: vale aunque se mueva la carpeta
+    QByteArray norm = id.empty() ? QFileInfo(path).absoluteFilePath().toLower().toUtf8() : QByteArray::fromStdString("instalado:" + id);
     return "juegos/" + QCryptographicHash::hash(norm, QCryptographicHash::Sha1).toHex().left(16);
 }
 
@@ -535,12 +553,50 @@ QString MainWindow::display_title(const QString& path) {
     return e.title.isEmpty() ? QString::fromStdString(title_from_path(path.toStdString())) : e.title;
 }
 
+// Versión del juego, su actualización y sus DLC. Azahar aplica lo instalado también a los .3ds y .cci sueltos.
+MainWindow::GameVersions MainWindow::game_versions(const QString& path, bool ds) {
+    const RomCache& rom = rom_data(path);
+    GameVersions v;
+    const QString original = T("original");
+    if (ds) {
+        if (rom.version < 0) return v;
+        v.game = QString("Rev %1").arg(rom.version);
+        if (rom.version == 0) v.game += " (" + original + ")";
+        v.summary = v.game;
+        return v;
+    }
+    int base = rom.version;
+    if (!installed_id(path.toStdString()).empty())
+        base = installed_title(session_.save_dir, rom.title_id, TitleKind::Game).version;
+    auto number = [](int n) { return QString::fromStdString(version_text_3ds(n)); };
+    // Al convertir un .cia en .cci se pierde el número exacto, pero dentro queda el mayor.
+    const bool only_major = base <= 0 && rom.version_major > 0;
+    QString brief;
+    if (only_major) { v.game = QString(T("%1.x (no trae el número exacto)")).arg(rom.version_major); brief = QString("%1.x").arg(rom.version_major); }
+    else if (base == 0) { v.game = number(0) + ", " + original; brief = original; }
+    else if (base > 0) { v.game = number(base); brief = v.game.section(' ', 0, 0); }
+
+    const InstalledTitle update = installed_title(session_.save_dir, rom.title_id, TitleKind::Update);
+    const InstalledTitle dlc = installed_title(session_.save_dir, rom.title_id, TitleKind::Dlc);
+    if (update.version >= 0) v.update = number(update.version);
+    if (dlc.version >= 0)
+        v.dlc = QString(T("%1 de %2 paquetes")).arg(dlc.contents).arg(dlc.total) + QString(" (v%1)").arg(dlc.version);
+
+    QStringList parts;
+    if (update.version >= 0) parts << QString(T("Actualizado a %1")).arg(v.update.section(' ', 0, 0));
+    else if (!brief.isEmpty()) parts << QString(T("Versión %1")).arg(brief);
+    if (dlc.version >= 0) parts << T("con DLC");
+    v.summary = parts.join("  ·  ");
+    return v;
+}
+
 void MainWindow::refresh_library() {
     QString folder = games_folder();
     games_ = scan_games(folder.toStdString(), cores_, [this](const std::string& p) {
         QString path = QString::fromStdString(p);
         return Archive::is_archive(path) ? core_index(path) : -1;
     });
+    for (auto& g : scan_installed(session_.save_dir, cores_)) games_.push_back(std::move(g)); // la biblioteca los ordena
     QList<LibraryGame> list;
     QList<QString> without_cover;
     const QStringList hidden = settings_.value("biblioteca/ocultos").toStringList(); // "Quitar de la biblioteca"
@@ -551,8 +607,9 @@ void MainWindow::refresh_library() {
         lg.console = g.core >= 0 ? QString::fromStdString(cores_[g.core].console) : "?";
         const RomCache& e = rom_data(lg.path);
         lg.title = e.title.isEmpty() ? QString::fromStdString(g.title) : e.title;
-        lg.subtitle = e.subtitle;
+        lg.subtitle = installed_id(g.path).empty() ? e.subtitle : QString(T("Instalado"));
         lg.publisher = e.publisher;
+        lg.version = game_versions(lg.path, lg.console == "DS").summary;
         lg.icon = e.icon;
         QString cover = cover_path(lg.path);
         if (!cover.isEmpty()) lg.cover = QImage(cover);
@@ -599,7 +656,7 @@ void MainWindow::set_cover(const QString& game) {
     }
     if (img.width() > 720 || img.height() > 720) img = img.scaled(720, 720, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     QDir().mkpath(covers_dir());
-    QString stem = QFileInfo(game).completeBaseName();
+    QString stem = game_file_stem(game);
     for (const char* ext : {".jpg", ".jpeg"}) QFile::remove(covers_dir() + QDir::separator() + stem + ext);
     settings_.remove(game_key(game) + "/sin_portada");
     if (!img.save(covers_dir() + QDir::separator() + stem + ".png")) {
@@ -612,7 +669,7 @@ void MainWindow::set_cover(const QString& game) {
 
 void MainWindow::remove_cover(const QString& game) {
     // Solo se borra la copia que guardamos en la carpeta portadas, nunca la imagen original.
-    QString stem = QFileInfo(game).completeBaseName();
+    QString stem = game_file_stem(game);
     for (const char* ext : {".png", ".jpg", ".jpeg"}) QFile::remove(covers_dir() + QDir::separator() + stem + ext);
     settings_.setValue(game_key(game) + "/sin_portada", true); // que no se vuelva a descargar sola
     refresh_library();
@@ -677,6 +734,10 @@ void MainWindow::open_game_dialog() {
 
 bool MainWindow::launch(const QString& path) {
     QString native = QDir::toNativeSeparators(path);
+    // Un juego instalado cambia de archivo al actualizarse: si ya no está, se abre el que lo sustituyó.
+    if (const std::string id = installed_id(native.toStdString()); !id.empty() && !QFileInfo::exists(native))
+        for (const auto& g : scan_installed(session_.save_dir, cores_))
+            if (installed_id(g.path) == id) native = QString::fromStdString(g.path);
     std::string core_path = opts_.forced_core.toStdString(), console, core_name;
     if (core_path.empty()) {
         int idx = core_index(native);
@@ -726,6 +787,7 @@ bool MainWindow::launch(const QString& path) {
         return false;
     }
 
+    session_.input.set_stick_as_dpad(config_.ds_stick_dpad && session_.core_name() == "melonDS"); // ya se sabe el núcleo
     paused_ = false;
     act_pause_->setChecked(false);
     if (!native.isEmpty()) {
@@ -792,7 +854,8 @@ void MainWindow::update_recent_menu() {
     recent_menu_->clear();
     QStringList recent = settings_.value("recientes").toStringList();
     for (const QString& path : recent) {
-        QAction* a = recent_menu_->addAction(QString::fromStdString(title_from_path(path.toStdString())));
+        QAction* a = recent_menu_->addAction(installed_id(path.toStdString()).empty()
+                                                  ? QString::fromStdString(title_from_path(path.toStdString())) : display_title(path));
         a->setToolTip(path);
         connect(a, &QAction::triggered, this, [this, path] { launch(path); });
     }
@@ -881,6 +944,15 @@ void MainWindow::tick() {
     if (session_.shutdown_requested()) { back_to_library(); return; }
     if (session_.take_geometry_changed()) fit_window(0);
     std::string core_message = session_.take_core_message();
+    if (core_message.rfind("Fatal Error encountered (16)", 0) == 0) {
+        // No es un error: Azahar avisa así (ShutdownRequested) de que el programa ha pedido cerrarse,
+        // p. ej. al elegir "salir" o cuando un instalador termina.
+        std::printf("El programa se cerró solo\n");
+        back_to_library();
+        library_page_->show_note(T("El juego se ha cerrado"));
+        if (opts_.frames > 0) QTimer::singleShot(400, this, [this] { grab().save(opts_.screenshot); close(); }); // pruebas
+        return;
+    }
     if (!core_message.empty()) show_message(QString::fromStdString(core_message));
 
     // Modo de pruebas: guardar/cargar estado, N fotogramas, captura y siguiente juego.
@@ -889,7 +961,13 @@ void MainWindow::tick() {
     ++test_frame_;
     if (test_index_ == 0) {
         if (test_frame_ == opts_.save_at) save_state();
+        if (opts_.press_b_at > 0 && (test_frame_ == opts_.press_b_at || test_frame_ == opts_.press_b_at + 15)) {
+            const bool down = test_frame_ == opts_.press_b_at;
+            QKeyEvent key(down ? QEvent::KeyPress : QEvent::KeyRelease, Qt::Key_Z, Qt::NoModifier);
+            handle_key(&key, down);
+        }
         if (test_frame_ == opts_.load_at) load_state();
+        if (opts_.test_lan == "buscar" && test_frame_ == 100) QTimer::singleShot(0, this, &MainWindow::open_lan);
         if (!opts_.test_room.isEmpty() && test_frame_ == 100) { open_rooms(RoomsDialog::Join); rooms_->test_start(opts_.test_room); }
         if (rooms_ && !opts_.test_room.isEmpty() && test_frame_ == opts_.frames - 60 && !opts_.screenshot.isEmpty()) {
             rooms_->grab().save(opts_.screenshot + ".sala.png");
@@ -905,6 +983,12 @@ void MainWindow::tick() {
         if (!opts_.test_cia.isEmpty())
             std::printf("Prueba .cia: soportado=%d resultado=%d\n", int(session_.supports_cia()),
                         session_.install_cia(QDir::toNativeSeparators(opts_.test_cia).toUtf8().toStdString()));
+        if (opts_.test_stop) {
+            act_stop_->trigger();
+            std::printf("Detenido: activo=%d boton=%d instalar=%d\n", int(session_.active()), int(act_stop_->isEnabled()), int(act_cia_->isEnabled()));
+            QTimer::singleShot(400, this, [this] { grab().save(opts_.screenshot); close(); });
+            return;
+        }
         if (opts_.test_menu) { test_menu_ticks_ = 0; open_couch_menu(); }
         if (opts_.test_stick) session_.input.set_test_right_stick(16000, 9000);
         if (opts_.test_shot) take_screenshot();
@@ -1352,7 +1436,7 @@ void MainWindow::show_about() {
 void MainWindow::update_actions() {
     sync_media_menu();
     bool active = session_.active();
-    for (QAction* a : {act_close_, act_pause_, act_reset_, act_save_, act_load_, act_core_options_, act_fast_, act_cheats_})
+    for (QAction* a : {act_close_, act_stop_, act_pause_, act_reset_, act_save_, act_load_, act_core_options_, act_fast_, act_cheats_})
         a->setEnabled(active);
     act_reload_->setEnabled(!active);
     save_menu_->setEnabled(active);
@@ -1488,6 +1572,7 @@ void MainWindow::apply_config() {
     session_.states_dir = dir(config_.states_dir, "states");
     session_.input.set_pad_map(config_.pad);
     session_.input.set_dead_zones(config_.dead_left, config_.dead_right);
+    session_.input.set_stick_as_dpad(config_.ds_stick_dpad && session_.core_name() == "melonDS");
     session_.input.release_all();
     session_.audio.set_volume(config_.volume, config_.muted);
 }

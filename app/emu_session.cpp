@@ -1,5 +1,7 @@
 #include "emu_session.h"
 
+#include "library.h"
+
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
@@ -255,7 +257,7 @@ bool EmuSession::take_geometry_changed() {
 
 std::string EmuSession::game_title() const {
     if (game_path_.empty()) return core_name_;
-    std::string t = to_utf8(to_path(game_path_).stem());
+    std::string t = game_stem(game_path_);
     std::replace(t.begin(), t.end(), '_', ' ');
     while (!t.empty() && (t.back() == '-' || t.back() == ' ')) t.pop_back();
     return t;
@@ -274,7 +276,7 @@ void EmuSession::set_option(const std::string& key, const std::string& value) {
 // ---------------------------------------------------------------- Estados guardados
 
 std::string EmuSession::state_path(int slot) const {
-    return states_dir + to_utf8(to_path(game_path_).stem()) + ".estado" + std::to_string(slot);
+    return states_dir + game_stem(game_path_) + ".estado" + std::to_string(slot);
 }
 
 std::string EmuSession::state_time(int slot) const {
@@ -384,6 +386,17 @@ void EmuSession::room_leave() {
 
 void EmuSession::room_say(const std::string& message) {
     if (auto fn = reinterpret_cast<void (*)(const char*)>(core_.symbol("maxds_room_say"))) fn(message.c_str());
+}
+
+std::string EmuSession::lan_poll() {
+    auto fn = active_ ? reinterpret_cast<int (*)(char*, int)>(core_.symbol("maxds_lan_poll")) : nullptr;
+    char buffer[1024];
+    const int size = fn ? fn(buffer, sizeof buffer) : 0;
+    return size > 0 ? std::string(buffer, size_t(size)) : std::string();
+}
+
+void EmuSession::lan_leave() {
+    if (auto fn = active_ ? reinterpret_cast<void (*)()>(core_.symbol("maxds_lan_leave")) : nullptr) fn();
 }
 
 std::string EmuSession::room_poll() {

@@ -17,6 +17,10 @@ struct RomInfo {
     int icon_w = 0, icon_h = 0;
     std::vector<uint32_t> icon_argb; // fila a fila, 0xAARRGGBB
     uint64_t title_id = 0;  // 3DS: identificador del juego (0 si no se sabe)
+    // Versión que trae el archivo. DS: revisión del cartucho (0, 1…). 3DS: número interno de 16 bits
+    // (mayor << 10 | menor << 4 | micro). -1 = no se sabe.
+    int version = -1;
+    int version_major = -1; // 3DS: solo la parte mayor; es lo único que queda al convertir un .cia en .cci
     std::string game_code;  // código de 4 letras (DS: "CPUS", 3DS: "AJRE"); sirve para buscar la portada
 };
 

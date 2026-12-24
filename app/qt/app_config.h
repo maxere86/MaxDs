@@ -36,6 +36,7 @@ struct AppConfig {
     std::array<int, CtlCount> keys{};                 // Qt::Key (0 = sin asignar)
     PadMap pad{};                                     // código del mando (PadCode::kNone = sin asignar)
     int dead_left = 0, dead_right = 0;                // zona muerta de los sticks, en %
+    bool ds_stick_dpad = true;                        // en DS, el stick izquierdo también es la cruceta
     // Perfiles de controles. El que se usa (`profile`) está siempre copiado en los campos de arriba.
     std::vector<ControlProfile> profiles;
     int profile = 0;

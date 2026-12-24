@@ -36,6 +36,9 @@ struct MelonState {
     retro_microphone_interface mic_iface{};
     retro_microphone_t* mic = nullptr;
 
+    // Vibración que da el programa (cartucho de vibración de la ranura GBA); nullptr si no hay.
+    retro_set_rumble_state_t rumble = nullptr;
+
     // Internet: aquí se guarda la identidad de la consola (MAC y ajustes de la Wi-Fi, con el
     // identificador que da Nintendo WFC). Vacío = sin internet.
     std::string wifi_path;

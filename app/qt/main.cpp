@@ -56,12 +56,15 @@ bool parse_args(const QStringList& args, LaunchOptions& opt) {
         else if (a == "--rebobinar-durante" && has_next) opt.rewind_ticks = args[++i].toInt();
         else if (a == "--opcion" && has_next)     opt.test_options << args[++i];
         else if (a == "--captura-config" && has_next) opt.config_capture = args[++i];
+        else if (a == "--donde-partidas")         opt.list_saves = true;
         else if (a == "--captura-propiedades" && has_next) opt.properties_capture = args[++i];
         else if (a == "--filtro" && has_next)     opt.filter = args[++i].toInt();
         else if (a == "--separadas")              opt.split = true;
         else if (a == "--motor" && has_next)      opt.graphics_api = args[++i];
         else if (a == "--gba" && has_next)        opt.gba = args[++i];
         else if (a == "--soplar")                 opt.blow = true;
+        else if (a == "--pulsar-b" && has_next)   opt.press_b_at = args[++i].toLong();
+        else if (a == "--detener")                opt.test_stop = true;
         else if (a == "--respaldo")               opt.test_backup = true;
         else if (a == "--sofa")                   opt.couch = true;
         else if (a == "--stick-derecho")          opt.test_stick = true;
@@ -71,6 +74,7 @@ bool parse_args(const QStringList& args, LaunchOptions& opt) {
         else if (a == "--version-prueba" && has_next) opt.fake_version = args[++i];
         else if (a == "--dns" && has_next)        opt.dns = args[++i];
         else if (a == "--sala" && has_next)       opt.test_room = args[++i]; // puerto (crear) o dirección:puerto (entrar)
+        else if (a == "--cerca" && has_next)      opt.test_lan = args[++i]; // "crear", "buscar" (con la ventana) o la dirección a la que unirse
         else if (a == "--avance" && has_next)     opt.test_fast = qMax(0.0, args[++i].toDouble());
         else if (a == "--menu-juego")             opt.test_menu = true;
         else if (a == "--idioma" && has_next)     ++i; // ya leído al arrancar

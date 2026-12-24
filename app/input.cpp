@@ -155,7 +155,23 @@ bool Input::control_down(int control) const {
 bool Input::joypad(unsigned id) const {
     for (int c = 0; c < CtlCount; ++c)
         if (kRetroId[c] == int(id) && control_down(c)) return true;
-    return false;
+    return stick_dpad_ && stick_dpad(id);
+}
+
+// Stick -> cruceta en 8 direcciones: cada una ocupa 45 grados.
+bool Input::stick_dpad(unsigned id) const {
+    if (id < RETRO_DEVICE_ID_JOYPAD_UP || id > RETRO_DEVICE_ID_JOYPAD_RIGHT) return false;
+    const double x = analog(RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X);
+    const double y = analog(RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y);
+    const double length = std::hypot(x, y);
+    if (length < 13000) return false; // un 40 % del recorrido
+    const double edge = length * 0.3827; // sen 22,5 grados
+    switch (id) {
+    case RETRO_DEVICE_ID_JOYPAD_UP:   return y < -edge;
+    case RETRO_DEVICE_ID_JOYPAD_DOWN: return y > edge;
+    case RETRO_DEVICE_ID_JOYPAD_LEFT: return x < -edge;
+    default:                          return x > edge;
+    }
 }
 
 int16_t Input::analog(unsigned index, unsigned id) const {

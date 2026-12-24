@@ -13,6 +13,7 @@ int player();            // 0 si no está iniciado
 
 void begin();
 void end();
+void new_frame();          // al empezar cada imagen (solo hace falta en Android: ver cerca.cpp)
 int send_packet(uint8_t* data, int len, uint64_t timestamp);
 int recv_packet(uint8_t* data, uint64_t* timestamp);
 int send_cmd(uint8_t* data, int len, uint64_t timestamp);

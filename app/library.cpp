@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstring>
+#include <fstream>
 #include <system_error>
 
 #include "libretro.h"
@@ -107,6 +108,125 @@ std::vector<GameEntry> scan_games(const std::string& folder, const std::vector<C
     std::sort(games.begin(), games.end(), [](const GameEntry& a, const GameEntry& b) {
         return lower(a.title) < lower(b.title);
     });
+    return games;
+}
+
+std::string installed_id(const std::string& path) {
+    const fs::path p = to_path(path), content = p.parent_path(), low = content.parent_path(), high = low.parent_path();
+    auto hex8 = [](const std::string& s) {
+        return s.size() == 8 && std::all_of(s.begin(), s.end(), [](unsigned char c) { return std::isxdigit(c) != 0; });
+    };
+    const std::string l = lower(to_utf8(low.filename())), h = lower(to_utf8(high.filename()));
+    if (extension_of(path) != "app" || lower(to_utf8(content.filename())) != "content" || !hex8(l) || !hex8(h) ||
+        lower(to_utf8(high.parent_path().filename())) != "title")
+        return "";
+    std::string id = h + l;
+    for (char& c : id) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return id;
+}
+
+std::string game_stem(const std::string& path) {
+    const std::string id = installed_id(path);
+    return id.empty() ? to_utf8(to_path(path).stem()) : "3DS " + id;
+}
+
+namespace {
+
+struct Tmd {
+    int version = -1;
+    struct Content { std::string file; int index; };
+    std::vector<Content> contents;
+};
+
+// Lista de contenidos de un título instalado. Vale el .tmd de número más alto, como en Azahar.
+Tmd read_tmd(const fs::path& dir) {
+    std::error_code ec;
+    fs::path tmd;
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
+        if (extension_of(to_utf8(it->path())) == "tmd" && (tmd.empty() || it->path().filename() > tmd.filename())) tmd = it->path();
+    if (tmd.empty()) return {};
+    std::ifstream in(tmd, std::ios::binary);
+    std::vector<unsigned char> d((std::istreambuf_iterator<char>(in)), {});
+    if (d.size() < 4) return {};
+    // Tamaño de la firma (con relleno) según su tipo: RSA-4096, RSA-2048 o ECDSA.
+    const int type = d[3] % 3;
+    const size_t head = type == 0 ? 0x240 : type == 1 ? 0x140 : 0x80;
+    if (d.size() < head + 0x9C4) return {};
+    Tmd out;
+    out.version = d[head + 0x9C] << 8 | d[head + 0x9D];
+    const int count = d[head + 0x9E] << 8 | d[head + 0x9F];
+    for (int i = 0; i < count; ++i) {
+        const size_t o = head + 0x9C4 + size_t(i) * 0x30;
+        if (o + 0x30 > d.size()) break;
+        char name[16];
+        std::snprintf(name, sizeof(name), "%02x%02x%02x%02x.app", d[o], d[o + 1], d[o + 2], d[o + 3]);
+        out.contents.push_back({name, d[o + 4] << 8 | d[o + 5]});
+    }
+    return out;
+}
+
+fs::path titles_dir(const std::string& save_dir) {
+    const std::string zeros(32, '0');
+    return to_path(save_dir) / "Azahar" / "sdmc" / "Nintendo 3DS" / zeros / zeros / "title";
+}
+
+// El programa principal es el contenido número 0.
+fs::path main_content(const fs::path& dir) {
+    std::error_code ec;
+    for (const auto& c : read_tmd(dir).contents)
+        if (c.index == 0) return fs::exists(dir / c.file, ec) ? dir / c.file : fs::path{};
+    return {};
+}
+
+} // namespace
+
+InstalledTitle installed_title(const std::string& save_dir, unsigned long long title_id, TitleKind kind) {
+    if (title_id >> 32 != unsigned(TitleKind::Game)) return {};
+    char high[16], low[16];
+    std::snprintf(high, sizeof(high), "%08x", unsigned(kind));
+    std::snprintf(low, sizeof(low), "%08x", unsigned(title_id & 0xFFFFFFFFu));
+    const fs::path dir = titles_dir(save_dir) / high / low / "content";
+    const Tmd tmd = read_tmd(dir);
+    InstalledTitle out;
+    std::error_code ec;
+    bool any = false;
+    for (const auto& c : tmd.contents) {
+        // Los DLC guardan sus contenidos en subcarpetas numeradas (00000000, 00000001…).
+        bool here = fs::exists(dir / c.file, ec);
+        if (!here && kind == TitleKind::Dlc)
+            for (fs::directory_iterator it(dir, ec), end; !here && !ec && it != end; it.increment(ec)) {
+                std::error_code sub;
+                here = it->is_directory(sub) && fs::exists(it->path() / c.file, sub);
+            }
+        any = any || here;
+        if (c.index == 0) continue;
+        ++out.total;
+        out.contents += here ? 1 : 0;
+    }
+    if (any) out.version = tmd.version; // solo el .tmd, sin archivos: desinstalado o a medias
+    return out;
+}
+
+std::string version_text_3ds(int version) {
+    char text[40];
+    std::snprintf(text, sizeof(text), "%d.%d.%d (v%d)", version >> 10, version >> 4 & 0x3F, version & 0xF, version);
+    return text;
+}
+
+std::vector<GameEntry> scan_installed(const std::string& save_dir, const std::vector<CoreInfo>& cores) {
+    std::vector<GameEntry> games;
+    const int core = core_for_file(cores, "x.app");
+    if (core < 0) return games;
+    // 00040000 = juegos y programas; las actualizaciones (0004000e) y los DLC (0004008c) no se abren solos.
+    const fs::path root = titles_dir(save_dir) / "00040000";
+    std::error_code ec;
+    for (fs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+        fs::path app = main_content(it->path() / "content");
+        if (app.empty()) continue;
+        app.make_preferred();
+        const std::string path = to_utf8(app);
+        games.push_back({path, game_stem(path), core});
+    }
     return games;
 }
 

@@ -30,7 +30,7 @@ void output_size(Video& video, int& w, int& h) {
 QString MainWindow::media_path(const QString& suffix) const {
     QDir dir(QDir(base_dir_).filePath("capturas"));
     dir.mkpath(".");
-    QString stem = QFileInfo(current_game_).completeBaseName();
+    QString stem = game_file_stem(current_game_);
     if (stem.isEmpty()) stem = QString("MaxDs");
     QString name = stem + " " + QDateTime::currentDateTime().toString("yyyy-MM-dd HH-mm-ss");
     QString path = dir.filePath(name + suffix);
